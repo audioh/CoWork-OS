@@ -206,10 +206,13 @@ export interface MCPSettings {
 }
 
 // Default settings
+// Leave blank to use Softeria's default multi-tenant public app, which supports
+// personal (MSA) and work/school (AAD) accounts without a custom Azure registration.
+// Set MS365_MCP_TENANT_ID to "consumers" for personal accounts or "common" for both.
 export const MS365_DEFAULT_ENV = {
-  MS365_MCP_CLIENT_ID: "79c40e78-a065-4aee-92e1-ba0d81445b66",
+  MS365_MCP_CLIENT_ID: "",
   MS365_MCP_CLIENT_SECRET: "",
-  MS365_MCP_TENANT_ID: "1bd768b7-86dd-4ae8-8cd2-038cbb7d165c",
+  MS365_MCP_TENANT_ID: "",
 } as const;
 
 export const DEFAULT_MCP_SETTINGS: MCPSettings = {

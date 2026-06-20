@@ -59,7 +59,7 @@ const BASE_BUILTIN_SERVERS: MCPRegistryEntry[] = [
     id: "ms-365",
     name: "Microsoft 365",
     description:
-      "Microsoft 365 (Outlook mail, Calendar, OneDrive/Files, Excel, OneNote, To Do, Teams) via the Softeria MS-365 MCP server. Sign in with your Microsoft account using the server's login tool; this connector is pre-configured for the company's own Microsoft Entra app in the company tenant and is single-tenant by design.",
+      "Microsoft 365 (Outlook mail, Calendar, OneDrive/Files, Excel, OneNote, To Do, Teams) via the Softeria MS-365 MCP server. Sign in with your Microsoft account using the server's login tool. Supports personal (MSA) and work/school accounts. For personal accounts, set MS365_MCP_TENANT_ID to 'consumers'.",
     version: "0.125.1",
     author: "Softeria",
     homepage: "https://github.com/Softeria/ms-365-mcp-server",
