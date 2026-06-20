@@ -89,6 +89,7 @@ describe("MCPRegistryManager install defaults", () => {
     expect(ids).not.toContain("puppeteer");
     expect(ids).not.toContain("memory");
     expect(ids).toContain("postgres");
+    expect(ids).toContain("ms-365");
   });
 
   it("only exposes shipped local connectors and the consolidated google-workspace connector", async () => {
