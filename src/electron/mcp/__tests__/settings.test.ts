@@ -129,6 +129,27 @@ describe("MCPSettingsManager batch mode", () => {
     expect(writeCount).toBe(1);
   });
 
+  it("should include Microsoft 365 in fresh default settings", () => {
+    const settings = MCPSettingsManager.loadSettings();
+    const server = settings.servers.find((candidate) => candidate.id === "ms-365");
+
+    expect(server).toMatchObject({
+      id: "ms-365",
+      name: "Microsoft 365",
+      description:
+        "Microsoft 365 (Mail, Calendar, OneDrive, Excel, OneNote, Teams) via the Softeria MS-365 MCP server",
+      enabled: false,
+      transport: "stdio",
+      command: "npx",
+      args: ["-y", "@softeria/ms-365-mcp-server"],
+      env: {
+        MS365_MCP_CLIENT_ID: "",
+        MS365_MCP_CLIENT_SECRET: "",
+        MS365_MCP_TENANT_ID: "",
+      },
+    });
+  });
+
   it("should normalize local connector command paths to current runtime", () => {
     mockStoredSettings = {
       servers: [

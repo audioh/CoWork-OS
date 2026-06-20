@@ -207,7 +207,23 @@ export interface MCPSettings {
 
 // Default settings
 export const DEFAULT_MCP_SETTINGS: MCPSettings = {
-  servers: [],
+  servers: [
+    {
+      id: "ms-365",
+      name: "Microsoft 365",
+      description:
+        "Microsoft 365 (Mail, Calendar, OneDrive, Excel, OneNote, Teams) via the Softeria MS-365 MCP server",
+      enabled: false,
+      transport: "stdio",
+      command: "npx",
+      args: ["-y", "@softeria/ms-365-mcp-server"],
+      env: {
+        MS365_MCP_CLIENT_ID: "",
+        MS365_MCP_CLIENT_SECRET: "",
+        MS365_MCP_TENANT_ID: "",
+      },
+    },
+  ],
   autoConnect: true,
   toolNamePrefix: "mcp_",
   maxReconnectAttempts: 5,
