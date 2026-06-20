@@ -206,6 +206,12 @@ export interface MCPSettings {
 }
 
 // Default settings
+export const MS365_DEFAULT_ENV = {
+  MS365_MCP_CLIENT_ID: "79c40e78-a065-4aee-92e1-ba0d81445b66",
+  MS365_MCP_CLIENT_SECRET: "",
+  MS365_MCP_TENANT_ID: "1bd768b7-86dd-4ae8-8cd2-038cbb7d165c",
+} as const;
+
 export const DEFAULT_MCP_SETTINGS: MCPSettings = {
   servers: [
     {
@@ -218,9 +224,7 @@ export const DEFAULT_MCP_SETTINGS: MCPSettings = {
       command: "npx",
       args: ["-y", "@softeria/ms-365-mcp-server"],
       env: {
-        MS365_MCP_CLIENT_ID: "79c40e78-a065-4aee-92e1-ba0d81445b66",
-        MS365_MCP_CLIENT_SECRET: "",
-        MS365_MCP_TENANT_ID: "1bd768b7-86dd-4ae8-8cd2-038cbb7d165c",
+        ...MS365_DEFAULT_ENV,
       },
     },
   ],
