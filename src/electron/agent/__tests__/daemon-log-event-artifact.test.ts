@@ -283,6 +283,7 @@ describe("AgentDaemon.persistTimelineEvent", () => {
       emitTaskEvent,
       maybeEmitTeamThought: vi.fn(),
       captureToMemory: vi.fn().mockResolvedValue(undefined),
+      maybeMaterializeMailComposeInlineFrame: vi.fn(),
     } as Any;
 
     (AgentDaemon.prototype as Any).persistTimelineEvent.call(

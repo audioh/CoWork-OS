@@ -65,6 +65,8 @@ describe("ExternalMemoryProvider", () => {
         sessionId: "session-1",
         source: "turn_sync",
       },
+      taskId: "task-1",
+      origin: "background",
     });
     expect(mocks.forget).toHaveBeenCalledWith({
       workspace,

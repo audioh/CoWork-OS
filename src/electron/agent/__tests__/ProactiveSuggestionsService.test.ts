@@ -94,17 +94,22 @@ describe("ProactiveSuggestionsService", () => {
 
   it("defers low-signal suggestions from interactive surfaces but keeps them for briefings", async () => {
     memorySearch.mockReturnValue([makeSuggestion("s2", "Review backlog")]);
+    // Build telemetry hours relative to the LOCAL equivalent of the faked system time
+    // so that shouldDefer() — which uses getHours() — works in any timezone.
+    const fakedDate = new Date("2024-01-01T15:00:00Z");
+    const localHour = fakedDate.getHours(); // local hour at the faked moment
+    const farHour = (localHour + 8) % 24; // 8h away → timing proximity=0 → no positive boost
     repoLoad.mockReturnValue({
       dismissed: [],
       actedOn: [],
       surfacedAt: {},
       telemetryEvents: [
-        { workspaceId: "ws-1", suggestionId: "old-1", type: "acted_on", at: 1, hour: 9 },
-        { workspaceId: "ws-1", suggestionId: "old-2", type: "acted_on", at: 2, hour: 9 },
-        { workspaceId: "ws-1", suggestionId: "old-3", type: "acted_on", at: 3, hour: 9 },
-        { workspaceId: "ws-1", suggestionId: "old-4", type: "dismissed", at: 4, hour: 15 },
-        { workspaceId: "ws-1", suggestionId: "old-5", type: "dismissed", at: 5, hour: 15 },
-        { workspaceId: "ws-1", suggestionId: "old-6", type: "dismissed", at: 6, hour: 15 },
+        { workspaceId: "ws-1", suggestionId: "old-1", type: "acted_on", at: 1, hour: farHour },
+        { workspaceId: "ws-1", suggestionId: "old-2", type: "acted_on", at: 2, hour: farHour },
+        { workspaceId: "ws-1", suggestionId: "old-3", type: "acted_on", at: 3, hour: farHour },
+        { workspaceId: "ws-1", suggestionId: "old-4", type: "dismissed", at: 4, hour: localHour },
+        { workspaceId: "ws-1", suggestionId: "old-5", type: "dismissed", at: 5, hour: localHour },
+        { workspaceId: "ws-1", suggestionId: "old-6", type: "dismissed", at: 6, hour: localHour },
       ],
     });
 

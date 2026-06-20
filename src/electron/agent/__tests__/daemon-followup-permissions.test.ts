@@ -49,6 +49,10 @@ describe("AgentDaemon follow-up permission overrides", () => {
       workspaceRepo: {
         findById: vi.fn().mockReturnValue(workspace),
       },
+      annotationRepo: {
+        listOpenByTask: vi.fn().mockReturnValue([]),
+        markAddressing: vi.fn(),
+      },
       logEvent: vi.fn(),
     } as Any;
     Object.setPrototypeOf(daemonLike, AgentDaemon.prototype);
@@ -135,6 +139,10 @@ describe("AgentDaemon follow-up permission overrides", () => {
       },
       workspaceRepo: {
         findById: vi.fn().mockReturnValue(workspace),
+      },
+      annotationRepo: {
+        listOpenByTask: vi.fn().mockReturnValue([]),
+        markAddressing: vi.fn(),
       },
       logEvent: vi.fn(),
     } as Any;

@@ -171,13 +171,14 @@ describe("computeNextRunAtMs", () => {
       const schedule: CronSchedule = { kind: "cron", expr: "0 9 * * *" };
       const result = computeNextRunAtMs(schedule, now);
 
-      // Should be next day at 9:00
+      // Should be next 9:00 in local time, within 24h of now
       expect(result).toBeDefined();
       if (result) {
         const resultDate = new Date(result);
-        expect(resultDate.getUTCDate()).toBe(16);
-        expect(resultDate.getUTCHours()).toBe(9);
-        expect(resultDate.getUTCMinutes()).toBe(0);
+        expect(resultDate.getHours()).toBe(9);
+        expect(resultDate.getMinutes()).toBe(0);
+        expect(result).toBeGreaterThan(now);
+        expect(result - now).toBeLessThanOrEqual(24 * 60 * 60 * 1000);
       }
     });
 

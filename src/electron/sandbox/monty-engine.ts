@@ -239,9 +239,11 @@ export async function runMontyCode(options: RunMontyOptions): Promise<MontyRunRe
     }
 
     if (!dump) {
+      const extNames = Object.keys(externalFunctions);
       const m = new Monty(code, {
         scriptName,
         inputs: ["input"],
+        externalFunctions: extNames,
         typeCheck: false,
       });
       dump = m.dump();
