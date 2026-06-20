@@ -8,12 +8,12 @@ The Microsoft 365 connector gives CoWork access to Microsoft Graph through the `
 npx -y @softeria/ms-365-mcp-server
 ```
 
-The built-in registry includes a Softeria-provided Azure app by default, so most users can enable the connector and sign in without creating Azure credentials. Teams, SharePoint, shared mailbox, organization, and work/school-only tools may require organization mode and tenant-admin approval for the requested Graph permissions.
+The built-in registry is pre-configured for the company's own Microsoft Entra app registration in the company tenant. Sign-in is single-tenant by design: only company Microsoft work/school accounts can complete authentication, and personal Microsoft accounts or accounts from other organizations are rejected intentionally. Teams, SharePoint, shared mailbox, organization, and work/school-only tools may require organization mode and tenant-admin approval for the requested Graph permissions.
 
 ## Prerequisites
 
 - Node.js 20 or newer.
-- A Microsoft account or Microsoft 365 work/school account.
+- A company Microsoft 365 work/school account in the configured company tenant.
 - Access to CoWork **Settings > Connectors > Browse Registry**.
 - For organization features, a tenant configuration that allows the required Microsoft Graph delegated permissions.
 
@@ -35,14 +35,14 @@ The connector starts disabled when seeded into a fresh settings file. Enable it 
 
 ## Configuration
 
-The default configuration uses the Softeria Azure app. No client secret is needed for the default device-code flow.
+The default configuration uses the company's own Microsoft Entra app registration and company tenant. No client secret is needed for the default device-code flow.
 
-To use your own Azure app registration, set:
+For a different company deployment, set:
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `MS365_MCP_CLIENT_ID` | Yes | Application client ID from your Microsoft Entra app registration. |
-| `MS365_MCP_TENANT_ID` | Yes | Tenant ID, tenant domain, `common`, `organizations`, or `consumers`, depending on your account policy. |
+| `MS365_MCP_CLIENT_ID` | Yes | Application client ID from the company's Microsoft Entra app registration. |
+| `MS365_MCP_TENANT_ID` | Yes | Company tenant ID or tenant domain. The built-in company fork uses a single-tenant authority; do not use `common`, `organizations`, or `consumers` for this deployment. |
 | `MS365_MCP_CLIENT_SECRET` | No | Optional for confidential-client or HTTP deployments. Not needed for stdio device-code login. |
 
 Optional server controls from the package include:
@@ -58,6 +58,8 @@ Optional server controls from the package include:
 ## Signing In
 
 Authentication uses Microsoft device-code flow by default.
+
+The built-in company configuration is restricted to the company tenant. Use a company Microsoft 365 work/school account when completing the device-code flow; personal Microsoft accounts and accounts from other organizations are expected to fail.
 
 1. Enable and start the Microsoft 365 connector.
 2. Ask the agent to run the connector's `login` tool.
@@ -88,11 +90,11 @@ The server supports tool presets such as `mail`, `calendar`, `files`, `personal`
 
 ### Device-code sign-in fails immediately
 
-If you use a custom Azure app, confirm **Allow public client flows** is enabled in the Microsoft Entra app registration. Device-code flow is a public-client flow and does not use a client secret.
+Confirm **Allow public client flows** is enabled in the company Microsoft Entra app registration. Device-code flow is a public-client flow and does not use a client secret.
 
 ### Tenant mismatch or wrong account
 
-Check `MS365_MCP_TENANT_ID`. A work tenant, `organizations`, `common`, and `consumers` can produce different authority behavior. If the tenant does not match the account you sign in with, Microsoft may reject login or issue tokens that cannot refresh correctly.
+Check `MS365_MCP_TENANT_ID`. This company fork is single-tenant by design, so the tenant must match the company Microsoft 365 account used during sign-in. If a personal Microsoft account or another organization's account is used, Microsoft should reject login.
 
 ### Tokens expire or tools start returning auth errors
 

@@ -34,6 +34,7 @@ vi.mock("../settings", () => ({
 }));
 
 import { MCPRegistryManager } from "../registry/MCPRegistryManager";
+import { MS365_DEFAULT_ENV } from "../types";
 
 describe("MCPRegistryManager install defaults", () => {
   beforeEach(() => {
@@ -91,11 +92,13 @@ describe("MCPRegistryManager install defaults", () => {
     expect(ids).not.toContain("memory");
     expect(ids).toContain("postgres");
     expect(ids).toContain("ms-365");
-    expect(ms365?.defaultEnv).toMatchObject({
-      MS365_MCP_CLIENT_ID: "79c40e78-a065-4aee-92e1-ba0d81445b66",
-      MS365_MCP_CLIENT_SECRET: "",
-      MS365_MCP_TENANT_ID: "1bd768b7-86dd-4ae8-8cd2-038cbb7d165c",
-    });
+    expect(ms365?.defaultEnv).toEqual({ ...MS365_DEFAULT_ENV });
+    expect(ms365?.tools.map((tool) => tool.name)).toEqual([
+      "list-mail-messages",
+      "list-calendar-events",
+      "list-folder-files",
+      "get-excel-range",
+    ]);
   });
 
   it("only exposes shipped local connectors and the consolidated google-workspace connector", async () => {

@@ -348,6 +348,8 @@ Use it to bootstrap new connectors quickly. It includes:
 
 **48 connectors** are included in the local MCP registry and appear in **Settings → Connectors → Browse Registry**. All are npm-installable MCP servers (stdio transport) unless noted as manual (bundled connectors).
 
+The Microsoft 365 connector in this company fork is pre-configured for the company's own Microsoft Entra app registration in the company tenant. It uses single-tenant sign-in by design, so only company Microsoft work/school accounts can authenticate; personal Microsoft accounts and accounts from other organizations are rejected intentionally.
+
 | Category | Connectors |
 |----------|------------|
 | **CRM & Enterprise** | Salesforce, Jira, HubSpot, Zendesk, ServiceNow, Linear, Asana, Okta, Microsoft 365 |

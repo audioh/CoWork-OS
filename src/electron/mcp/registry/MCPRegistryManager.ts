@@ -18,6 +18,7 @@ import {
   MCPRegistrySearchOptions,
   MCPServerConfig,
   MCPUpdateInfo,
+  MS365_DEFAULT_ENV,
 } from "../types";
 import { MCPSettingsManager } from "../settings";
 
@@ -58,7 +59,7 @@ const BASE_BUILTIN_SERVERS: MCPRegistryEntry[] = [
     id: "ms-365",
     name: "Microsoft 365",
     description:
-      "Microsoft 365 (Outlook mail, Calendar, OneDrive/Files, Excel, OneNote, To Do, Teams) via the Softeria MS-365 MCP server. Sign in with your Microsoft account using the server's login tool; optionally set MS365_MCP_CLIENT_ID for a custom Azure app.",
+      "Microsoft 365 (Outlook mail, Calendar, OneDrive/Files, Excel, OneNote, To Do, Teams) via the Softeria MS-365 MCP server. Sign in with your Microsoft account using the server's login tool; this connector is pre-configured for the company's own Microsoft Entra app in the company tenant and is single-tenant by design.",
     version: "0.125.1",
     author: "Softeria",
     homepage: "https://github.com/Softeria/ms-365-mcp-server",
@@ -71,15 +72,13 @@ const BASE_BUILTIN_SERVERS: MCPRegistryEntry[] = [
     defaultCommand: "npx",
     defaultArgs: ["-y", "@softeria/ms-365-mcp-server"],
     defaultEnv: {
-      MS365_MCP_CLIENT_ID: "79c40e78-a065-4aee-92e1-ba0d81445b66",
-      MS365_MCP_CLIENT_SECRET: "",
-      MS365_MCP_TENANT_ID: "1bd768b7-86dd-4ae8-8cd2-038cbb7d165c",
+      ...MS365_DEFAULT_ENV,
     },
     tools: [
-      { name: "mail/list", description: "List Outlook mail messages" },
-      { name: "calendar/list-events", description: "List Microsoft 365 calendar events" },
-      { name: "files/list", description: "List OneDrive files" },
-      { name: "excel/read", description: "Read Excel workbook data" },
+      { name: "list-mail-messages", description: "List Outlook mail messages" },
+      { name: "list-calendar-events", description: "List Microsoft 365 calendar events" },
+      { name: "list-folder-files", description: "List OneDrive files" },
+      { name: "get-excel-range", description: "Read Excel workbook data" },
     ],
     tags: [
       "microsoft",
