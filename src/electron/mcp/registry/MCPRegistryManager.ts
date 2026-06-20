@@ -18,6 +18,7 @@ import {
   MCPRegistrySearchOptions,
   MCPServerConfig,
   MCPUpdateInfo,
+  MS365_DEFAULT_ENV,
 } from "../types";
 import { MCPSettingsManager } from "../settings";
 
@@ -52,6 +53,43 @@ const BASE_BUILTIN_SERVERS: MCPRegistryEntry[] = [
     tools: [{ name: "query", description: "Execute a read-only SQL query" }],
     tags: ["database", "postgres", "sql", "official"],
     category: "database",
+    verified: true,
+  },
+  {
+    id: "ms-365",
+    name: "Microsoft 365",
+    description:
+      "Microsoft 365 (Outlook mail, Calendar, OneDrive/Files, Excel, OneNote, To Do, Teams) via the Softeria MS-365 MCP server. Sign in with your Microsoft account using the server's login tool; this connector is pre-configured for the company's own Microsoft Entra app in the company tenant and is single-tenant by design.",
+    version: "0.125.1",
+    author: "Softeria",
+    homepage: "https://github.com/Softeria/ms-365-mcp-server",
+    repository: "https://github.com/Softeria/ms-365-mcp-server",
+    license: "MIT",
+    installMethod: "npm",
+    installCommand: "npx",
+    packageName: "@softeria/ms-365-mcp-server",
+    transport: "stdio",
+    defaultCommand: "npx",
+    defaultArgs: ["-y", "@softeria/ms-365-mcp-server"],
+    defaultEnv: {
+      ...MS365_DEFAULT_ENV,
+    },
+    tools: [
+      { name: "list-mail-messages", description: "List Outlook mail messages" },
+      { name: "list-calendar-events", description: "List Microsoft 365 calendar events" },
+      { name: "list-folder-files", description: "List OneDrive files" },
+      { name: "get-excel-range", description: "Read Excel workbook data" },
+    ],
+    tags: [
+      "microsoft",
+      "microsoft-365",
+      "office",
+      "outlook",
+      "calendar",
+      "onedrive",
+      "productivity",
+    ],
+    category: "productivity",
     verified: true,
   },
   {

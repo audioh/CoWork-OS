@@ -34,6 +34,7 @@ vi.mock("../settings", () => ({
 }));
 
 import { MCPRegistryManager } from "../registry/MCPRegistryManager";
+import { MS365_DEFAULT_ENV } from "../types";
 
 describe("MCPRegistryManager install defaults", () => {
   beforeEach(() => {
@@ -83,12 +84,21 @@ describe("MCPRegistryManager install defaults", () => {
   it("curates overlapping official MCP servers out of the built-in registry", async () => {
     const registry = await MCPRegistryManager.fetchRegistry();
     const ids = registry.servers.map((server) => server.id);
+    const ms365 = registry.servers.find((server) => server.id === "ms-365");
 
     expect(ids).not.toContain("filesystem");
     expect(ids).not.toContain("github");
     expect(ids).not.toContain("puppeteer");
     expect(ids).not.toContain("memory");
     expect(ids).toContain("postgres");
+    expect(ids).toContain("ms-365");
+    expect(ms365?.defaultEnv).toEqual({ ...MS365_DEFAULT_ENV });
+    expect(ms365?.tools.map((tool) => tool.name)).toEqual([
+      "list-mail-messages",
+      "list-calendar-events",
+      "list-folder-files",
+      "get-excel-range",
+    ]);
   });
 
   it("only exposes shipped local connectors and the consolidated google-workspace connector", async () => {

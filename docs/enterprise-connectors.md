@@ -86,10 +86,10 @@ Secure MCP Tunnels enforce relay-side and local policy, including tool allowlist
 
 ## Shipped Connector Allowlist
 
-The shipped connector catalog includes **47 connectors** across CRM, productivity, devtools, communication, legal, finance, and creative categories. Install from **Settings > Connectors > Browse Registry**.
+The shipped connector catalog includes **48 connectors** across CRM, productivity, devtools, communication, legal, finance, and creative categories. Install from **Settings > Connectors > Browse Registry**.
 
 ### Enterprise & CRM
-Salesforce, Jira, HubSpot, Zendesk, ServiceNow, Linear, Asana, Okta, Resend, Discord, Google Workspace
+Salesforce, Jira, HubSpot, Zendesk, ServiceNow, Linear, Asana, Okta, Resend, Discord, Google Workspace, Microsoft 365
 
 ### Dev Tools & Analytics
 Figma, Vercel, Monday, Excalidraw, Supabase, Netlify, Honeycomb, Ahrefs, Cloudflare, Tavily, tldraw, Amplitude, Clerk, Grafana, Socket, Metabase, Shadcn UI, GrowthBook, Tomba
@@ -346,11 +346,13 @@ Use it to bootstrap new connectors quickly. It includes:
 
 ## Built-in Connectors (Local Registry)
 
-**47 connectors** are included in the local MCP registry and appear in **Settings → Connectors → Browse Registry**. All are npm-installable MCP servers (stdio transport) unless noted as manual (bundled connectors).
+**48 connectors** are included in the local MCP registry and appear in **Settings → Connectors → Browse Registry**. All are npm-installable MCP servers (stdio transport) unless noted as manual (bundled connectors).
+
+The Microsoft 365 connector in this company fork is pre-configured for the company's own Microsoft Entra app registration in the company tenant. It uses single-tenant sign-in by design, so only company Microsoft work/school accounts can authenticate; personal Microsoft accounts and accounts from other organizations are rejected intentionally.
 
 | Category | Connectors |
 |----------|------------|
-| **CRM & Enterprise** | Salesforce, Jira, HubSpot, Zendesk, ServiceNow, Linear, Asana, Okta |
+| **CRM & Enterprise** | Salesforce, Jira, HubSpot, Zendesk, ServiceNow, Linear, Asana, Okta, Microsoft 365 |
 | **Communication** | Resend, Discord, Mailtrap |
 | **Productivity** | Google Workspace (OAuth), Figma, Vercel, Monday, Miro, Supabase, Excalidraw, Make, Smartsheet, Netlify, Airtable, Cal.com, Cloudinary, Mem, Drafts (macOS), Fantastical (macOS) |
 | **Dev Tools** | Hugging Face, Ahrefs, Mermaid Chart, Cloudflare, Honeycomb, Tavily, tldraw, Amplitude, Clerk, Grafana, Socket, Metabase, Shadcn UI, GrowthBook, Tomba |
