@@ -83,6 +83,7 @@ describe("MCPRegistryManager install defaults", () => {
   it("curates overlapping official MCP servers out of the built-in registry", async () => {
     const registry = await MCPRegistryManager.fetchRegistry();
     const ids = registry.servers.map((server) => server.id);
+    const ms365 = registry.servers.find((server) => server.id === "ms-365");
 
     expect(ids).not.toContain("filesystem");
     expect(ids).not.toContain("github");
@@ -90,6 +91,11 @@ describe("MCPRegistryManager install defaults", () => {
     expect(ids).not.toContain("memory");
     expect(ids).toContain("postgres");
     expect(ids).toContain("ms-365");
+    expect(ms365?.defaultEnv).toMatchObject({
+      MS365_MCP_CLIENT_ID: "79c40e78-a065-4aee-92e1-ba0d81445b66",
+      MS365_MCP_CLIENT_SECRET: "",
+      MS365_MCP_TENANT_ID: "1bd768b7-86dd-4ae8-8cd2-038cbb7d165c",
+    });
   });
 
   it("only exposes shipped local connectors and the consolidated google-workspace connector", async () => {
