@@ -4,6 +4,7 @@ import {
   MICROSOFT_EMAIL_DEFAULT_TENANT,
   MICROSOFT_EMAIL_GRAPH_READWRITE_SCOPES,
   MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES,
+  MICROSOFT_EMAIL_WORK_TENANT,
   normalizeMicrosoftEmailReadScopes,
 } from "../../shared/microsoft-email";
 
@@ -36,6 +37,7 @@ interface EmailProviderDef {
   presets?: { imapHost: string; imapPort: number; smtpHost: string; smtpPort: number };
   appPasswordHint: string | null;
   authMethod?: EmailAuthMethod;
+  defaultTenant?: string;
 }
 
 const EMAIL_PROVIDER_DEFS: readonly EmailProviderDef[] = [
@@ -58,8 +60,9 @@ const EMAIL_PROVIDER_DEFS: readonly EmailProviderDef[] = [
     label: "Microsoft 365",
     description: "Office 365 / Work accounts",
     protocol: "imap-smtp",
-    presets: { imapHost: "outlook.office365.com", imapPort: 993, smtpHost: "smtp.office365.com", smtpPort: 587 },
-    appPasswordHint: "You may need an App Password if your org requires MFA",
+    appPasswordHint: null,
+    authMethod: "oauth",
+    defaultTenant: MICROSOFT_EMAIL_WORK_TENANT,
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
         <rect x="3" y="3" width="8" height="8" rx="1" />
@@ -558,7 +561,7 @@ export function EmailSettings({ onStatusChange }: EmailSettingsProps) {
     setPassword("");
     setEmailOauthClientId("");
     setEmailOauthClientSecret("");
-    setEmailOauthTenant(MICROSOFT_EMAIL_DEFAULT_TENANT);
+    setEmailOauthTenant(def.defaultTenant || MICROSOFT_EMAIL_DEFAULT_TENANT);
     setEmailAccessToken("");
     setEmailRefreshToken("");
     setEmailTokenExpiresAt(undefined);
