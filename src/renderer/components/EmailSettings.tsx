@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { ChannelData } from "../../shared/types";
+import { isMicrosoft365WorkEmailHost } from "../../shared/email-provider-support";
 import {
   MICROSOFT_EMAIL_DEFAULT_TENANT,
   MICROSOFT_EMAIL_GRAPH_READWRITE_SCOPES,
@@ -38,6 +39,16 @@ interface EmailProviderDef {
   appPasswordHint: string | null;
   authMethod?: EmailAuthMethod;
   defaultTenant?: string;
+}
+
+export function isLegacyMicrosoft365PasswordChannel(channel: ChannelData | null): boolean {
+  if (channel?.type !== "email") return false;
+  const config = channel.config;
+  if (!config || config.protocol === "loom" || config.authMethod === "oauth") return false;
+
+  const imapHost = typeof config.imapHost === "string" ? config.imapHost : undefined;
+  const smtpHost = typeof config.smtpHost === "string" ? config.smtpHost : undefined;
+  return isMicrosoft365WorkEmailHost(imapHost) || isMicrosoft365WorkEmailHost(smtpHost);
 }
 
 const EMAIL_PROVIDER_DEFS: readonly EmailProviderDef[] = [
@@ -448,6 +459,9 @@ export function EmailSettings({ onStatusChange }: EmailSettingsProps) {
 
       if (options?.persistToChannel && channel) {
         const nextConfig: Record<string, unknown> = {
+          protocol: "imap-smtp",
+          authMethod: "oauth",
+          oauthProvider: "microsoft",
           oauthClientId: emailOauthClientId.trim(),
           oauthTenant: emailOauthTenant.trim() || MICROSOFT_EMAIL_DEFAULT_TENANT,
           accessToken: result.accessToken,
@@ -602,6 +616,7 @@ export function EmailSettings({ onStatusChange }: EmailSettingsProps) {
     channel.config?.protocol !== "loom" &&
     channel.config?.authMethod === "oauth" &&
     channel.config?.oauthProvider === "microsoft";
+  const isLegacyMicrosoft365PasswordConfig = isLegacyMicrosoft365PasswordChannel(channel);
 
   if (loading) {
     return <div className="settings-loading">Loading Email settings...</div>;
@@ -731,6 +746,50 @@ export function EmailSettings({ onStatusChange }: EmailSettingsProps) {
             </button>
           </div>
         </div>
+
+        {isLegacyMicrosoft365PasswordConfig && (
+          <div className="test-result error email-migration-banner" role="alert">
+            <div>
+              <strong>Reconnect this Microsoft 365 email channel</strong>
+              <p>
+                Microsoft 365 work accounts no longer support IMAP/SMTP password sign-in.
+                Enter your Microsoft Entra app details, then reconnect with Microsoft sign-in.
+                Your existing settings are preserved until OAuth succeeds.
+              </p>
+              <div className="email-migration-fields">
+                <div className="settings-field">
+                  <label>Microsoft OAuth Client ID *</label>
+                  <input
+                    type="text"
+                    className="settings-input"
+                    placeholder="Microsoft Entra app client ID"
+                    value={emailOauthClientId}
+                    onChange={(e) => setEmailOauthClientId(e.target.value)}
+                  />
+                </div>
+                <div className="settings-field">
+                  <label>Tenant</label>
+                  <input
+                    type="text"
+                    className="settings-input"
+                    placeholder={MICROSOFT_EMAIL_WORK_TENANT}
+                    value={emailOauthTenant}
+                    onChange={(e) => setEmailOauthTenant(e.target.value)}
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                className="button-primary"
+                onClick={() => handleMicrosoftOAuthConnect({ persistToChannel: true })}
+                disabled={oauthBusy || saving || !emailOauthClientId.trim()}
+              >
+                {oauthBusy ? "Opening Microsoft sign-in..." : "Reconnect with Microsoft 365 sign-in"}
+              </button>
+              {oauthError && <p className="settings-hint warning">OAuth error: {oauthError}</p>}
+            </div>
+          </div>
+        )}
 
         {testResult && (
           <div className={`test-result ${testResult.success ? "success" : "error"}`}>
