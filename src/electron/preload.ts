@@ -3321,6 +3321,17 @@ contextBridge.exposeInMainWorld("electronAPI", {
     loginHint?: string;
     prompt?: "select_account" | "consent";
   }) => ipcRenderer.invoke(IPC_CHANNELS.MCP_CONNECTOR_OAUTH_START, payload),
+  startMs365DeviceCodeAuth: (payload?: {
+    serverId?: string;
+    clientId?: string;
+    clientSecret?: string;
+    tenantId?: string;
+    scopes?: string[];
+  }) => ipcRenderer.invoke(IPC_CHANNELS.MCP_MS365_DEVICE_CODE_START, payload || {}),
+  pollMs365DeviceCodeAuth: (payload?: { serverId?: string }) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MCP_MS365_DEVICE_CODE_POLL, payload || {}),
+  cancelMs365DeviceCodeAuth: (payload?: { serverId?: string }) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MCP_MS365_DEVICE_CODE_CANCEL, payload || {}),
 
   // MCP Status change event listener
   onMCPStatusChange: (callback: (status: Any[]) => void) => {
@@ -6525,6 +6536,46 @@ export interface ElectronAPI {
     scopes?: string[];
     instanceUrl?: string;
     resources?: Array<{ id: string; name: string; url: string; scopes?: string[] }>;
+  }>;
+  startMs365DeviceCodeAuth: (payload?: {
+    serverId?: string;
+    clientId?: string;
+    clientSecret?: string;
+    tenantId?: string;
+    scopes?: string[];
+  }) => Promise<{
+    status: "ready" | "authenticated";
+    serverId: string;
+    verificationUri?: string;
+    userCode?: string;
+    expiresIn?: number;
+    interval?: number;
+    message?: string;
+    reused?: boolean;
+  }>;
+  pollMs365DeviceCodeAuth: (payload?: { serverId?: string }) => Promise<{
+    status:
+      | "pending"
+      | "authenticated"
+      | "access_denied"
+      | "authorization_declined"
+      | "expired_token"
+      | "bad_verification_code"
+      | "network_timeout"
+      | "cancelled"
+      | "rate_limited"
+      | "server_not_found"
+      | "unknown";
+    serverId: string;
+    message?: string;
+    retryAfterSeconds?: number;
+    expiresAt?: number;
+    reused?: boolean;
+  }>;
+  cancelMs365DeviceCodeAuth: (payload?: { serverId?: string }) => Promise<{
+    status: "cancelled";
+    serverId: string;
+    message?: string;
   }>;
   onMCPStatusChange: (callback: (status: MCPServerStatus[]) => void) => () => void;
   // MCP Registry

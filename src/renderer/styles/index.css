@@ -11179,6 +11179,23 @@ a,
   flex-wrap: wrap;
 }
 
+.connector-device-code-panel {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg-secondary);
+}
+
+.connector-device-code-panel code {
+  display: inline-block;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--color-bg-tertiary);
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
 /* ──────────────────────────────────────
    Connector Marketplace
    ────────────────────────────────────── */

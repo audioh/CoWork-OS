@@ -437,6 +437,9 @@ export function EmailSettings({ onStatusChange }: EmailSettingsProps) {
         result.scopes && result.scopes.length > 0 ? result.scopes : emailScopes,
       );
       const refreshToken = result.refreshToken || emailRefreshToken;
+      if (!result.accessToken) {
+        throw new Error("Microsoft OAuth did not return an access token.");
+      }
 
       setEmailAccessToken(result.accessToken);
       setEmailRefreshToken(refreshToken);

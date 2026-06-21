@@ -60,6 +60,7 @@ const SHIPPED_CONNECTOR_IDS = new Set([
   "okta",
   "resend",
   "google-workspace",
+  "ms-365",
   "discord",
   "figma",
   "vercel",
@@ -207,6 +208,14 @@ const CONNECTORS: ConnectorDefinition[] = [
     description: "Single Google MCP connector for Gmail, Calendar, Drive, Docs, Sheets, Slides, Tasks, and Chat.",
     supportsOAuth: true,
     provider: "google-workspace",
+  },
+  {
+    key: "ms-365",
+    name: "Microsoft 365",
+    registryId: "ms-365",
+    description: "Outlook mail, Calendar, OneDrive, Excel, OneNote, To Do, and Teams.",
+    supportsOAuth: true,
+    provider: "microsoft-365",
   },
   {
     key: "discord",

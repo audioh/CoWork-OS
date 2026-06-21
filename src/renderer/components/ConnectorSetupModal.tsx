@@ -5,7 +5,8 @@ export type ConnectorProvider =
   | "jira"
   | "hubspot"
   | "zendesk"
-  | "google-workspace";
+  | "google-workspace"
+  | "microsoft-365";
 
 interface ConnectorSetupModalProps {
   provider: ConnectorProvider;
@@ -31,10 +32,11 @@ export function ConnectorSetupModal({
   onClose,
   onSaved,
 }: ConnectorSetupModalProps) {
-  const [mode, setMode] = useState<"oauth" | "manual">("oauth");
+  const [mode, setMode] = useState<"oauth" | "manual" | "device-code">("oauth");
   const [saving, setSaving] = useState(false);
   const [oauthBusy, setOauthBusy] = useState(false);
   const [oauthError, setOauthError] = useState<string | null>(null);
+  const [showDeviceFallback, setShowDeviceFallback] = useState(false);
 
   // Salesforce fields
   const [sfClientId, setSfClientId] = useState(initialEnv.SALESFORCE_CLIENT_ID || "");
@@ -97,11 +99,25 @@ export function ConnectorSetupModal({
     initialEnv.GOOGLE_REFRESH_TOKEN || "",
   );
 
+  // Microsoft 365 fields
+  const [ms365ClientId, setMs365ClientId] = useState(initialEnv.MS365_MCP_CLIENT_ID || "");
+  const [ms365TenantId, setMs365TenantId] = useState(initialEnv.MS365_MCP_TENANT_ID || "common");
+  const [ms365DeviceCode, setMs365DeviceCode] = useState<{
+    status: "ready" | "authenticated";
+    verificationUri: string;
+    userCode: string;
+    expiresAt: number;
+    interval?: number;
+    message?: string;
+    reused?: boolean;
+  } | null>(null);
+
   const isSalesforce = provider === "salesforce";
   const isJira = provider === "jira";
   const isHubSpot = provider === "hubspot";
   const isZendesk = provider === "zendesk";
   const isGoogle = provider === "google-workspace";
+  const isMicrosoft365 = provider === "microsoft-365";
 
   const selectedJiraResource = useMemo(() => {
     if (!selectedJiraResourceId) return null;
@@ -197,6 +213,10 @@ export function ConnectorSetupModal({
       if (resources.length === 1) {
         setSelectedJiraResourceId(resources[0].id);
       }
+      if (!result.accessToken) {
+        setOauthError("Jira OAuth did not return an access token.");
+        return;
+      }
       setJiraOauthTokens({ accessToken: result.accessToken, refreshToken: result.refreshToken });
     } catch (error: Any) {
       setOauthError(error.message || "Jira OAuth failed");
@@ -262,7 +282,7 @@ export function ConnectorSetupModal({
     setOauthError(null);
     try {
       const result = await window.electronAPI.startConnectorOAuth({
-        provider,
+        provider: "google-workspace",
         clientId: googleClientId,
         clientSecret: googleClientSecret,
       });
@@ -274,6 +294,60 @@ export function ConnectorSetupModal({
       });
     } catch (error: Any) {
       setOauthError(error.message || "Google OAuth failed");
+    } finally {
+      setOauthBusy(false);
+    }
+  };
+
+  const handleMicrosoft365BrowserSignIn = async () => {
+    setOauthBusy(true);
+    setOauthError(null);
+    setShowDeviceFallback(false);
+    try {
+      await reconnectServer();
+      onSaved();
+      onClose();
+    } catch (error: Any) {
+      setOauthError(
+        error.message ||
+          "Could not start Microsoft 365 interactive sign-in. You can use device-code setup instead.",
+      );
+      setShowDeviceFallback(true);
+    } finally {
+      setOauthBusy(false);
+    }
+  };
+
+  const handleMicrosoft365DeviceCode = async () => {
+    setOauthBusy(true);
+    setOauthError(null);
+    setMs365DeviceCode(null);
+    try {
+      const result = await window.electronAPI.startMs365DeviceCodeAuth({
+        serverId,
+        clientId: ms365ClientId,
+        tenantId: ms365TenantId,
+      });
+      if (result.status === "authenticated") {
+        setOauthError(result.message || "Microsoft 365 credentials are already stored.");
+        return;
+      }
+      if (!result.verificationUri || !result.userCode || !result.expiresIn) {
+        setOauthError(result.message || "Microsoft did not return device-code setup details. Try again.");
+        return;
+      }
+      setMs365DeviceCode({
+        status: result.status,
+        verificationUri: result.verificationUri,
+        userCode: result.userCode,
+        expiresAt: Date.now() + result.expiresIn * 1000,
+        interval: result.interval,
+        message: result.message,
+        reused: result.reused,
+      });
+      onSaved();
+    } catch (error: Any) {
+      setOauthError(error.message || "Microsoft 365 device-code setup failed");
     } finally {
       setOauthBusy(false);
     }
@@ -315,6 +389,11 @@ export function ConnectorSetupModal({
       await saveEnv({
         GOOGLE_ACCESS_TOKEN: googleAccessToken,
         GOOGLE_REFRESH_TOKEN: googleRefreshToken,
+      });
+    } else if (isMicrosoft365) {
+      await saveEnv({
+        MS365_MCP_CLIENT_ID: ms365ClientId,
+        MS365_MCP_TENANT_ID: ms365TenantId,
       });
     }
   };
@@ -364,16 +443,131 @@ export function ConnectorSetupModal({
                 className={`button-small ${mode === "oauth" ? "button-primary" : "button-secondary"}`}
                 onClick={() => setMode("oauth")}
               >
-                OAuth
+                {isMicrosoft365 ? "Default sign-in" : "OAuth"}
               </button>
-              <button
-                className={`button-small ${mode === "manual" ? "button-primary" : "button-secondary"}`}
-                onClick={() => setMode("manual")}
-              >
-                Manual Token
-              </button>
+              {isMicrosoft365 && (
+                <button
+                  className={`button-small ${mode === "device-code" ? "button-primary" : "button-secondary"}`}
+                  onClick={() => setMode("device-code")}
+                >
+                  Device code
+                </button>
+              )}
+              {!isMicrosoft365 && (
+                <button
+                  className={`button-small ${mode === "manual" ? "button-primary" : "button-secondary"}`}
+                  onClick={() => setMode("manual")}
+                >
+                  Manual Token
+                </button>
+              )}
             </div>
           </div>
+
+          {mode === "oauth" && isMicrosoft365 && (
+            <>
+              <p className="settings-hint">
+                Default setup starts the Microsoft 365 connector and uses its existing interactive
+                sign-in behavior. Choose device code only when browser sign-in is unavailable.
+              </p>
+              <div className="settings-field">
+                <label>Client ID</label>
+                <input
+                  className="settings-input"
+                  value={ms365ClientId}
+                  onChange={(e) => setMs365ClientId(e.target.value)}
+                  placeholder="Configured Microsoft Entra app client ID"
+                />
+              </div>
+              <div className="settings-field">
+                <label>Tenant</label>
+                <input
+                  className="settings-input"
+                  value={ms365TenantId}
+                  onChange={(e) => setMs365TenantId(e.target.value)}
+                  placeholder="common, consumers, or tenant ID"
+                />
+              </div>
+              <div className="connector-setup-actions">
+                <button
+                  className="button-primary"
+                  onClick={handleMicrosoft365BrowserSignIn}
+                  disabled={oauthBusy || saving}
+                >
+                  {oauthBusy ? "Starting..." : "Start default sign-in"}
+                </button>
+              </div>
+              {showDeviceFallback && (
+                <div className="connector-setup-actions">
+                  <button className="button-secondary" onClick={() => setMode("device-code")}>
+                    Use device-code setup
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+
+          {mode === "device-code" && isMicrosoft365 && (
+            <>
+              <p className="settings-hint">
+                Use this path when browser-based sign-in cannot launch. CoWork shows only the
+                Microsoft verification URL and user code; token material is never displayed here.
+              </p>
+              <div className="settings-field">
+                <label>Client ID</label>
+                <input
+                  className="settings-input"
+                  value={ms365ClientId}
+                  onChange={(e) => setMs365ClientId(e.target.value)}
+                  placeholder="Configured Microsoft Entra app client ID"
+                />
+              </div>
+              <div className="settings-field">
+                <label>Tenant</label>
+                <input
+                  className="settings-input"
+                  value={ms365TenantId}
+                  onChange={(e) => setMs365TenantId(e.target.value)}
+                  placeholder="common, consumers, or tenant ID"
+                />
+              </div>
+              <div className="connector-setup-actions">
+                <button
+                  className="button-primary"
+                  onClick={handleMicrosoft365DeviceCode}
+                  disabled={oauthBusy || !ms365ClientId.trim()}
+                >
+                  {oauthBusy ? "Requesting code..." : "Get device code"}
+                </button>
+              </div>
+              {ms365DeviceCode && (
+                <div className="connector-device-code-panel">
+                  <div className="settings-field">
+                    <label>Verification URL</label>
+                    <a
+                      href={ms365DeviceCode.verificationUri}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {ms365DeviceCode.verificationUri}
+                    </a>
+                  </div>
+                  <div className="settings-field">
+                    <label>Device code</label>
+                    <code>{ms365DeviceCode.userCode}</code>
+                  </div>
+                  <p className="settings-hint">
+                    {ms365DeviceCode.message ? `${ms365DeviceCode.message} ` : ""}
+                    Open the verification URL, enter this code, and complete Microsoft sign-in.
+                    This code expires at {new Date(ms365DeviceCode.expiresAt).toLocaleTimeString()}.
+                    {ms365DeviceCode.interval
+                      ? ` CoWork checks completion about every ${ms365DeviceCode.interval} seconds.`
+                      : ""}
+                  </p>
+                </div>
+              )}
+            </>
+          )}
 
           {mode === "oauth" && isSalesforce && (
             <>

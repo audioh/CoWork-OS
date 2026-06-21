@@ -2601,6 +2601,7 @@ export const MCPConnectorOAuthSchema = z.object({
     "google-calendar",
     "google-drive",
     "gmail",
+    "google-workspace",
     "docusign",
     "outreach",
     "slack",
@@ -2615,6 +2616,18 @@ export const MCPConnectorOAuthSchema = z.object({
   tenant: z.string().max(200).optional(),
   loginHint: z.string().max(500).optional(),
   prompt: z.enum(["select_account", "consent"]).optional(),
+});
+
+export const MCPMs365DeviceCodeStartSchema = z.object({
+  serverId: z.string().min(1).max(200).optional(),
+  clientId: z.string().max(500).optional(),
+  clientSecret: z.string().max(500).optional(),
+  tenantId: z.string().max(200).optional(),
+  scopes: z.array(z.string().max(200)).max(50).optional(),
+});
+
+export const MCPMs365DeviceCodePollSchema = z.object({
+  serverId: z.string().min(1).max(200).optional(),
 });
 
 // ============ Health Platform Schemas ============

@@ -550,6 +550,7 @@ export function MCPSettings() {
     if (normalized.includes("jira")) return "jira";
     if (normalized.includes("hubspot")) return "hubspot";
     if (normalized.includes("zendesk")) return "zendesk";
+    if (normalized.includes("microsoft 365")) return "microsoft-365";
     return null;
   };
 
