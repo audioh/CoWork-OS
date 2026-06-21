@@ -510,8 +510,20 @@ IMAP/SMTP integration — works with any email provider.
 
 1. Configure in **Settings** > **Email**.
 2. Choose the matching provider preset when available.
-3. Use password/app-password auth for Gmail, Yahoo, Microsoft 365, and most generic IMAP/SMTP providers.
-4. Use Microsoft OAuth for **Outlook.com / Hotmail / Live / MSN** personal accounts.
+3. Use password/app-password auth for Gmail, Yahoo, and most generic IMAP/SMTP providers.
+4. Use Microsoft OAuth for **Microsoft 365** work accounts and **Outlook.com / Hotmail / Live / MSN** personal accounts.
+
+### Microsoft 365 OAuth Setup
+
+Microsoft 365 work accounts use Microsoft Graph OAuth. They do not use passwords, Basic Auth, or app passwords.
+
+1. In Microsoft Entra admin center, create an app registration for CoWork.
+2. Configure it as a public/native client that uses PKCE.
+3. Under **Authentication**, add the **Mobile and desktop applications** platform and add the loopback redirect URI `http://localhost`.
+4. Under **API permissions**, grant delegated Microsoft Graph `Mail.ReadWrite`. If sending is enabled, also grant delegated `Mail.Send`.
+5. For Microsoft 365 work accounts, set the tenant to `organizations`. Use `common` only when one app registration must support both work and personal Microsoft accounts.
+6. Enterprise tenants may require an organization admin to pre-consent to the delegated Graph permissions.
+7. In CoWork, choose the **Microsoft 365** preset, paste the **Application (client) ID**, leave **Client Secret** empty for the public/native client, and click **Connect Microsoft Account**.
 
 ### Outlook.com OAuth Setup
 
@@ -530,7 +542,7 @@ For personal Microsoft mailboxes, the Client ID field is not enough by itself. C
 | Provider | Auth | IMAP Host | IMAP Port | SMTP Host | SMTP Port |
 |----------|------|-----------|-----------|-----------|-----------|
 | **Gmail** | Password / app password | imap.gmail.com | 993 | smtp.gmail.com | 587 |
-| **Microsoft 365** | Password / app password | outlook.office365.com | 993 | smtp.office365.com | 587 |
+| **Microsoft 365** | Microsoft Graph OAuth | Graph API | n/a | Graph API | n/a |
 | **Outlook.com** | Microsoft OAuth | imap-mail.outlook.com | 993 | smtp-mail.outlook.com | 587 |
 | **Yahoo** | Password / app password | imap.mail.yahoo.com | 993 | smtp.mail.yahoo.com | 465 |
 
@@ -546,7 +558,7 @@ For personal Microsoft mailboxes, the Client ID field is not enough by itself. C
 - Universal: works with any IMAP/SMTP provider
 - **[LOOM protocol](https://github.com/AlmarionAI/loom-mvn)**: Dual-protocol email system (LOOM for agents, IMAP/SMTP for legacy)
 
-> **Notes:** Gmail with 2FA usually requires an app password. Outlook.com personal accounts use Microsoft OAuth app registration, not password auth. Uses IMAP polling (default 30 seconds).
+> **Notes:** Microsoft 365 work accounts use Microsoft Graph OAuth, not passwords, Basic Auth, or app passwords. Outlook.com personal accounts use Microsoft OAuth app registration with tenant `consumers`. Gmail with 2FA usually requires an app password. Uses IMAP polling (default 30 seconds) for IMAP providers.
 
 ---
 
