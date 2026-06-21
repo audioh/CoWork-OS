@@ -534,6 +534,37 @@
   background: var(--color-bg-hover);
 }
 
+.obsidian-embed-note-expanded {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  cursor: default;
+}
+
+.obsidian-embed-title {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-secondary);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.obsidian-embed-content {
+  padding: 12px;
+}
+
+.obsidian-embed-content .obsidian-frontmatter-bar {
+  display: none;
+}
+
 .obsidian-embed-image {
   margin: 16px 0;
   padding: 10px;

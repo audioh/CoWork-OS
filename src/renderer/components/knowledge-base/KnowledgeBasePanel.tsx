@@ -2,10 +2,12 @@ import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { FolderTree } from "lucide-react";
 import type {
   ObsidianFileTreeNode,
+  ObsidianNote,
   ObsidianVaultConfig,
 } from "../../../shared/obsidian-vault-types";
 import { KBBackendSwitcher, KNOWLEDGE_BACKENDS, type KnowledgeBackend } from "./KBBackendSwitcher";
 import { KBEmptyState } from "./KBEmptyState";
+import { ObsidianReader } from "./obsidian/ObsidianReader";
 import { VaultConfigPanel } from "./obsidian/VaultConfigPanel";
 import { VaultFileTree } from "./obsidian/VaultFileTree";
 
@@ -17,6 +19,8 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel() {
   const [selectedVaultId, setSelectedVaultId] = useState<string | null>(null);
   const [fileTree, setFileTree] = useState<ObsidianFileTreeNode | null>(null);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+  const [selectedNote, setSelectedNote] = useState<ObsidianNote | null>(null);
+  const [isLoadingNote, setIsLoadingNote] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const backend =
     KNOWLEDGE_BACKENDS.find((candidate) => candidate.id === activeBackend) ?? KNOWLEDGE_BACKENDS[0];
@@ -60,6 +64,43 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel() {
     void loadFileTree();
   }, [loadFileTree]);
 
+  useEffect(() => {
+    if (!selectedVault || !selectedFilePath) {
+      setSelectedNote(null);
+      return;
+    }
+    let cancelled = false;
+    setIsLoadingNote(true);
+    setError(null);
+    window.electronAPI
+      .getObsidianNote({ vaultId: selectedVault.id, path: selectedFilePath })
+      .then((note) => {
+        if (!cancelled) setSelectedNote(note);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load note");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingNote(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedFilePath, selectedVault]);
+
+  const openObsidianTarget = useCallback(
+    (target: string) => {
+      const cleanTarget = target.split("#")[0].split("|")[0].trim();
+      if (!cleanTarget) return;
+      const baseDirectory = selectedFilePath?.includes("/")
+        ? selectedFilePath.slice(0, selectedFilePath.lastIndexOf("/"))
+        : "";
+      const withExtension = cleanTarget.endsWith(".md") ? cleanTarget : `${cleanTarget}.md`;
+      setSelectedFilePath(cleanTarget.includes("/") ? withExtension : [baseDirectory, withExtension].filter(Boolean).join("/"));
+    },
+    [selectedFilePath],
+  );
+
   return (
     <section className="knowledge-base-panel" aria-label="Knowledge Base">
       <aside className="knowledge-base-tree-panel" aria-label="Knowledge tree">
@@ -86,9 +127,22 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel() {
         {error ? <div className="knowledge-base-inline-error">{error}</div> : null}
         {activeBackend === "obsidian" && selectedVault ? (
           <div className="knowledge-base-document-preview">
-            <p className="knowledge-base-eyebrow">Obsidian</p>
-            <h2>{selectedFilePath ? selectedFilePath.split("/").at(-1) : selectedVault.name}</h2>
-            <p>{selectedFilePath ? selectedFilePath : selectedVault.rootPath}</p>
+            {selectedNote ? (
+              <ObsidianReader
+                markdown={selectedNote.rawMarkdown}
+                frontmatter={selectedNote.frontmatter}
+                vaultId={selectedVault.id}
+                vaultRootPath={selectedVault.rootPath}
+                currentPath={selectedNote.path}
+                onOpenNote={openObsidianTarget}
+              />
+            ) : (
+              <>
+                <p className="knowledge-base-eyebrow">Obsidian</p>
+                <h2>{selectedFilePath ? selectedFilePath.split("/").at(-1) : selectedVault.name}</h2>
+                <p>{isLoadingNote ? "Loading note..." : selectedFilePath ? selectedFilePath : selectedVault.rootPath}</p>
+              </>
+            )}
           </div>
         ) : (
           <KBEmptyState backend={backend} />
