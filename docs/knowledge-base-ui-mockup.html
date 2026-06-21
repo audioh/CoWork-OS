@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Knowledge Base UI — CoWork OS</title>
+<style>
+  /* ============================================================
+     CoWork OS Design Tokens (mirrored from src/renderer/styles/index.css)
+     ============================================================ */
+  :root {
+    /* Surfaces */
+    --color-bg: #1a1a1c;
+    --color-bg-primary: rgba(26, 26, 28, 0.97);
+    --color-bg-darker: rgba(15, 15, 15, 0.8);
+    --color-bg-elevated: rgba(45, 45, 48, 0.9);
+    --color-bg-secondary: rgba(60, 60, 65, 0.6);
+    --color-bg-tertiary: rgba(70, 70, 75, 0.5);
+    --color-bg-hover: rgba(255, 255, 255, 0.08);
+    --color-bg-input: rgba(0, 0, 0, 0.25);
+    --color-bg-glass: rgba(255, 255, 255, 0.05);
+
+    /* Borders */
+    --color-border: rgba(255, 255, 255, 0.12);
+    --color-border-subtle: rgba(255, 255, 255, 0.06);
+    --color-border-light: rgba(255, 255, 255, 0.18);
+
+    /* Text */
+    --color-text: #ffffff;
+    --color-text-secondary: rgba(255, 255, 255, 0.7);
+    --color-text-muted: rgba(255, 255, 255, 0.45);
+
+    /* Accent + semantic */
+    --color-accent: #22d3ee;
+    --color-accent-hover: #67e8f9;
+    --color-accent-subtle: rgba(34, 211, 238, 0.16);
+    --color-success: #34d399;
+    --color-error: #f87171;
+    --color-warning: #fbbf24;
+    --color-info: #60a5fa;
+    --color-purple: #a78bfa;
+
+    /* Radius */
+    --radius-sm: 8px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+
+    /* Spacing scale (4/8/12/16/24) */
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-6: 24px;
+
+    /* Shadows */
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.15);
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.2);
+    --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.25);
+
+    /* Fonts */
+    --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    --font-mono: "SF Mono", "Fira Code", Consolas, monospace;
+
+    /* Fixed panel widths */
+    --sidebar-w: 240px;
+    --right-w: 220px;
+    --topbar-h: 52px;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  /* Ambient gradient so glass surfaces read as glass */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(1200px 600px at 12% -10%, rgba(34, 211, 238, 0.07), transparent 60%),
+      radial-gradient(900px 500px at 92% 0%, rgba(167, 139, 250, 0.06), transparent 55%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ---- Focus visibility (non-negotiable) ---- */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    background: none;
+    border: none;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.22);
+    background-clip: padding-box;
+  }
+
+  /* ============================================================
+     App shell
+     ============================================================ */
+  .app {
+    position: relative;
+    z-index: 1;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ---- Top bar ---- */
+  .topbar {
+    height: var(--topbar-h);
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-4);
+    padding: 0 var(--sp-4);
+    background: var(--color-bg-darker);
+    backdrop-filter: blur(20px) saturate(180%);
+    border-bottom: 1px solid var(--color-border);
+    z-index: 5;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .brand .logo {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, var(--color-accent), var(--color-accent-dark, #0891b2));
+    color: #06262b;
+  }
+  .brand .sub {
+    color: var(--color-text-muted);
+    font-weight: 400;
+    font-size: 12px;
+  }
+
+  /* Backend switcher (tablist) */
+  .switcher {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    background: var(--color-bg-input);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+  }
+  .switcher button {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: 6px var(--sp-3);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+  .switcher button:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+  .switcher button[aria-selected="true"] {
+    background: var(--color-accent-subtle);
+    color: var(--color-accent-hover);
+    box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.35);
+  }
+
+  /* Breadcrumb */
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    color: var(--color-text-muted);
+    font-size: 13px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .breadcrumb .crumb {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .breadcrumb .crumb.current {
+    color: var(--color-text-secondary);
+  }
+  .breadcrumb svg {
+    flex: 0 0 auto;
+    opacity: 0.5;
+  }
+
+  /* Search box */
+  .searchbox {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    width: 280px;
+    flex: 0 0 auto;
+    padding: 7px var(--sp-3);
+    background: var(--color-bg-input);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    color: var(--color-text-muted);
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+  }
+  .searchbox:focus-within {
+    border-color: rgba(34, 211, 238, 0.5);
+    background: rgba(0, 0, 0, 0.35);
+  }
+  .searchbox input {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 13px;
+  }
+  .searchbox input::placeholder {
+    color: var(--color-text-muted);
+  }
+  .searchbox kbd {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--color-text-muted);
+    background: var(--color-bg-glass);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 5px;
+    padding: 1px 5px;
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-1);
+  }
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-secondary);
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+  .icon-btn:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+
+  /* ---- Workspace grid ---- */
+  .workspace {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--right-w);
+  }
+
+  .view {
+    display: contents;
+  }
+  .view[hidden] {
+    display: none;
+  }
+
+  /* ============================================================
+     Left sidebar — file / page tree
+     ============================================================ */
+  .sidebar {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--color-border);
+    background: transparent;
+  }
+  .sidebar-head {
+    padding: var(--sp-3);
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+  .vault-pill {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-3);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--color-text-secondary);
+  }
+  .vault-pill .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-success);
+    box-shadow: 0 0 8px rgba(52, 211, 153, 0.6);
+  }
+  .vault-pill .count {
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--color-text-muted);
+  }
+
+  .filter-row {
+    display: flex;
+    gap: var(--sp-2);
+  }
+  .filter {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: 6px var(--sp-2);
+    background: var(--color-bg-input);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    min-width: 0;
+  }
+  .filter:focus-within {
+    border-color: rgba(34, 211, 238, 0.5);
+  }
+  .filter input {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 12.5px;
+  }
+  .filter input::placeholder {
+    color: var(--color-text-muted);
+  }
+  .new-btn {
+    flex: 0 0 auto;
+    width: 32px;
+    border-radius: var(--radius-sm);
+    display: grid;
+    place-items: center;
+    background: var(--color-accent-subtle);
+    color: var(--color-accent-hover);
+    border: 1px solid rgba(34, 211, 238, 0.3);
+    transition: background-color 0.16s ease;
+  }
+  .new-btn:hover {
+    background: rgba(34, 211, 238, 0.28);
+  }
+
+  .tree {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: var(--sp-2) var(--sp-2) var(--sp-6);
+    list-style: none;
+    margin: 0;
+  }
+  .tree ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .tree .row {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    width: 100%;
+    padding: 5px var(--sp-2);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    text-align: left;
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+  .tree .row:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+  .tree .row.active {
+    background: var(--color-accent-subtle);
+    color: var(--color-text);
+    box-shadow: inset 2px 0 0 var(--color-accent);
+  }
+  .tree .row .chevron {
+    flex: 0 0 auto;
+    transition: transform 0.18s ease;
+    color: var(--color-text-muted);
+  }
+  .tree .row[aria-expanded="false"] .chevron {
+    transform: rotate(-90deg);
+  }
+  .tree .row .leaf-spacer {
+    width: 14px;
+    flex: 0 0 auto;
+  }
+  .tree .row .label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tree .row .meta {
+    margin-left: auto;
+    font-size: 10.5px;
+    color: var(--color-text-muted);
+  }
+  .tree .icon-folder {
+    color: var(--color-accent);
+  }
+  .tree .icon-file {
+    color: var(--color-text-muted);
+  }
+  .tree .children {
+    padding-left: 16px;
+    border-left: 1px solid var(--color-border-subtle);
+    margin-left: 12px;
+  }
+  .tree .children[hidden] {
+    display: none;
+  }
+  .tree .group-label {
+    padding: var(--sp-3) var(--sp-2) var(--sp-1);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  /* ============================================================
+     Main content
+     ============================================================ */
+  .main {
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--color-bg-primary);
+  }
+  .doc {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: var(--sp-6) clamp(var(--sp-4), 5vw, 56px) 96px;
+  }
+
+  /* Frontmatter / metadata bar */
+  .frontmatter {
+    background: var(--color-bg-elevated);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: var(--sp-3) var(--sp-4);
+    margin-bottom: var(--sp-6);
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+  }
+  .fm-row {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    font-size: 12.5px;
+  }
+  .fm-key {
+    flex: 0 0 64px;
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+  }
+  .fm-val {
+    color: var(--color-text-secondary);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1);
+    align-items: center;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1.6;
+  }
+  .pill.tag { background: var(--color-accent-subtle); color: var(--color-accent-hover); }
+  .pill.purple { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; }
+  .pill.green { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; }
+  .pill.amber { background: rgba(251, 191, 36, 0.16); color: #fcd34d; }
+  .alias {
+    font-style: italic;
+    color: var(--color-text-secondary);
+  }
+
+  .doc h1 {
+    font-size: 30px;
+    line-height: 1.2;
+    margin: 0 0 var(--sp-3);
+    font-weight: 700;
+    letter-spacing: -0.4px;
+  }
+  .doc h2 {
+    font-size: 20px;
+    margin: var(--sp-6) 0 var(--sp-3);
+    font-weight: 650;
+    letter-spacing: -0.2px;
+    padding-bottom: var(--sp-2);
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+  .doc h3 {
+    font-size: 16px;
+    margin: var(--sp-4) 0 var(--sp-2);
+    font-weight: 600;
+  }
+  .doc p {
+    margin: 0 0 var(--sp-3);
+    color: var(--color-text-secondary);
+  }
+  .doc strong { color: var(--color-text); font-weight: 650; }
+  .doc em { color: var(--color-text); }
+  .doc ul, .doc ol {
+    margin: 0 0 var(--sp-3);
+    padding-left: 22px;
+    color: var(--color-text-secondary);
+  }
+  .doc li { margin-bottom: 4px; }
+  .doc li::marker { color: var(--color-text-muted); }
+
+  /* Wikilinks */
+  .wikilink {
+    color: var(--color-accent);
+    text-decoration: none;
+    border-bottom: 1px dashed rgba(34, 211, 238, 0.4);
+    padding-bottom: 1px;
+    transition: color 0.14s ease, border-color 0.14s ease;
+  }
+  .wikilink::before { content: "[["; opacity: 0.4; }
+  .wikilink::after { content: "]]"; opacity: 0.4; }
+  .wikilink:hover {
+    color: var(--color-accent-hover);
+    border-bottom-color: var(--color-accent-hover);
+  }
+
+  /* Inline tag chips */
+  .hashtag {
+    display: inline-block;
+    color: var(--color-purple);
+    background: rgba(167, 139, 250, 0.12);
+    border-radius: 6px;
+    padding: 0 6px;
+    font-size: 13px;
+    text-decoration: none;
+    transition: background-color 0.14s ease;
+  }
+  .hashtag:hover { background: rgba(167, 139, 250, 0.24); }
+
+  /* Callout */
+  .callout {
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border-subtle);
+    border-left: 3px solid var(--color-info);
+    background: rgba(96, 165, 250, 0.08);
+    padding: var(--sp-3) var(--sp-4);
+    margin: 0 0 var(--sp-4);
+  }
+  .callout.tip {
+    border-left-color: var(--color-accent);
+    background: rgba(34, 211, 238, 0.08);
+  }
+  .callout-title {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    font-weight: 650;
+    font-size: 13.5px;
+    color: var(--color-accent-hover);
+    margin-bottom: var(--sp-1);
+  }
+  .callout.tip .callout-title { color: var(--color-accent-hover); }
+  .callout p { margin: 0; color: var(--color-text-secondary); }
+
+  /* Mermaid placeholder */
+  .mermaid {
+    background: var(--color-bg-darker);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: var(--sp-4);
+    margin: 0 0 var(--sp-4);
+    position: relative;
+  }
+  .mermaid .badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-family: var(--font-mono);
+    color: var(--color-text-muted);
+    background: var(--color-bg-glass);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 6px;
+    padding: 2px 7px;
+  }
+  .flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+    padding: var(--sp-4) 0 var(--sp-2);
+  }
+  .flow .node {
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 12.5px;
+    font-weight: 500;
+    border: 1px solid var(--color-border-light);
+    background: var(--color-bg-elevated);
+    color: var(--color-text);
+  }
+  .flow .node.start { border-color: rgba(52, 211, 153, 0.5); background: rgba(52, 211, 153, 0.12); color: #6ee7b7; }
+  .flow .node.decision {
+    border-color: rgba(251, 191, 36, 0.5);
+    background: rgba(251, 191, 36, 0.1);
+    color: #fcd34d;
+    transform: skewX(-8deg);
+  }
+  .flow .node.decision span { display: inline-block; transform: skewX(8deg); }
+  .flow .node.end { border-color: rgba(34, 211, 238, 0.5); background: var(--color-accent-subtle); color: var(--color-accent-hover); }
+  .flow .arrow { color: var(--color-text-muted); }
+
+  /* Transclusion / embed */
+  .embed {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-glass);
+    margin: 0 0 var(--sp-4);
+    overflow: hidden;
+  }
+  .embed-head {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: 8px var(--sp-3);
+    background: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid var(--color-border-subtle);
+    font-size: 12px;
+    color: var(--color-text-muted);
+  }
+  .embed-head .ref { color: var(--color-accent); font-family: var(--font-mono); font-size: 11.5px; }
+  .embed-body { padding: var(--sp-3) var(--sp-4); }
+  .embed-body h4 { margin: 0 0 var(--sp-1); font-size: 14px; }
+  .embed-body p { margin: 0; font-size: 13px; color: var(--color-text-secondary); }
+
+  /* Math */
+  .math {
+    text-align: center;
+    padding: var(--sp-3);
+    margin: 0 0 var(--sp-4);
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: 19px;
+    color: var(--color-text);
+    background: var(--color-bg-glass);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border-subtle);
+  }
+  .math .frac {
+    display: inline-flex;
+    flex-direction: column;
+    vertical-align: middle;
+    text-align: center;
+    margin: 0 3px;
+  }
+  .math .frac .num { border-bottom: 1px solid currentColor; padding: 0 6px 1px; }
+  .math .frac .den { padding: 1px 6px 0; }
+  .math sub, .math sup { font-size: 0.68em; }
+  .math i { font-style: italic; }
+
+  /* Code block */
+  .code {
+    background: var(--color-bg-darker);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    margin: 0 0 var(--sp-4);
+    overflow: hidden;
+  }
+  .code-head {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: 7px var(--sp-3);
+    border-bottom: 1px solid var(--color-border-subtle);
+    font-size: 11.5px;
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+  }
+  .code-head .lang { color: var(--color-accent); }
+  .code-head .copy { margin-left: auto; color: var(--color-text-muted); }
+  .code-head .copy:hover { color: var(--color-text); }
+  pre.code-body {
+    margin: 0;
+    padding: var(--sp-3) var(--sp-4);
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    tab-size: 2;
+  }
+  .tok-key { color: #c4b5fd; }       /* keyword - purple */
+  .tok-fn { color: var(--color-accent); }   /* function - cyan */
+  .tok-str { color: #6ee7b7; }       /* string - green */
+  .tok-num { color: #fcd34d; }       /* number - amber */
+  .tok-com { color: var(--color-text-muted); font-style: italic; }
+  .tok-punc { color: var(--color-text-secondary); }
+  .tok-var { color: #f9a8d4; }       /* identifier - pink */
+
+  /* ============================================================
+     Right panel
+     ============================================================ */
+  .rightpanel {
+    min-height: 0;
+    overflow-y: auto;
+    border-left: 1px solid var(--color-border);
+    padding: var(--sp-4) var(--sp-3);
+    background: transparent;
+  }
+  .rp-section + .rp-section { margin-top: var(--sp-6); }
+  .rp-title {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--color-text-muted);
+    margin-bottom: var(--sp-3);
+  }
+  .rp-title .num {
+    margin-left: auto;
+    background: var(--color-accent-subtle);
+    color: var(--color-accent-hover);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 10.5px;
+    letter-spacing: 0;
+  }
+  .backlink {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--radius-sm);
+    margin-bottom: var(--sp-2);
+    background: var(--color-bg-glass);
+    border: 1px solid var(--color-border-subtle);
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+  }
+  .backlink:hover {
+    border-color: var(--color-border-light);
+    background: var(--color-bg-hover);
+  }
+  .backlink .bl-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--color-accent);
+    margin-bottom: 3px;
+  }
+  .backlink .bl-snippet {
+    font-size: 11.5px;
+    color: var(--color-text-muted);
+    line-height: 1.5;
+  }
+  .backlink .bl-snippet mark {
+    background: rgba(34, 211, 238, 0.18);
+    color: var(--color-accent-hover);
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+
+  .info-grid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-3);
+  }
+  .info-item .ii-key {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--color-text-muted);
+    margin-bottom: 3px;
+  }
+  .info-item .ii-val {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .avatar {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: #06262b;
+    flex: 0 0 auto;
+  }
+  .avatar.a { background: linear-gradient(135deg, #67e8f9, #22d3ee); }
+  .avatar.b { background: linear-gradient(135deg, #c4b5fd, #a78bfa); color: #1e1b4b; }
+  .avatar.c { background: linear-gradient(135deg, #6ee7b7, #34d399); }
+
+  /* ============================================================
+     Confluence-specific
+     ============================================================ */
+  .doc h1.page-title { margin-bottom: var(--sp-3); }
+  .label-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1);
+    margin-bottom: var(--sp-6);
+  }
+  .label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border-subtle);
+    font-size: 11.5px;
+    color: var(--color-text-secondary);
+  }
+
+  /* Confluence panels */
+  .panel {
+    display: flex;
+    gap: var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
+    border-radius: var(--radius-md);
+    margin: 0 0 var(--sp-4);
+    border: 1px solid var(--color-border-subtle);
+  }
+  .panel .panel-icon { flex: 0 0 auto; margin-top: 2px; }
+  .panel .panel-body { font-size: 13px; }
+  .panel .panel-body strong { display: block; margin-bottom: 2px; }
+  .panel .panel-body p { margin: 0; color: var(--color-text-secondary); }
+  .panel.info { background: rgba(96, 165, 250, 0.09); border-left: 3px solid var(--color-info); }
+  .panel.info .panel-icon { color: var(--color-info); }
+  .panel.warn { background: rgba(251, 191, 36, 0.09); border-left: 3px solid var(--color-warning); }
+  .panel.warn .panel-icon { color: var(--color-warning); }
+
+  /* Table */
+  .ctable {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 var(--sp-4);
+    font-size: 13px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+  .ctable thead th {
+    background: var(--color-bg-secondary);
+    text-align: left;
+    padding: 9px var(--sp-3);
+    font-weight: 650;
+    font-size: 12px;
+    color: var(--color-text);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .ctable td {
+    padding: 9px var(--sp-3);
+    border-bottom: 1px solid var(--color-border-subtle);
+    color: var(--color-text-secondary);
+  }
+  .ctable tbody tr:last-child td { border-bottom: none; }
+  .ctable tbody tr:hover td { background: var(--color-bg-hover); }
+
+  /* Status lozenge */
+  .lozenge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 1px 8px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .lozenge.done { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; }
+  .lozenge.prog { background: rgba(96, 165, 250, 0.18); color: #93c5fd; }
+  .lozenge.todo { background: var(--color-bg-secondary); color: var(--color-text-secondary); }
+  .lozenge::before {
+    content: "";
+    width: 6px; height: 6px; border-radius: 50%;
+    background: currentColor;
+  }
+
+  /* User mention */
+  .mention {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 1px 8px 1px 3px;
+    border-radius: 999px;
+    background: var(--color-accent-subtle);
+    color: var(--color-accent-hover);
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none;
+    vertical-align: middle;
+  }
+  .mention .avatar { width: 16px; height: 16px; font-size: 8px; }
+
+  /* Expand / collapse macro */
+  .expand {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    margin: 0 0 var(--sp-4);
+    overflow: hidden;
+  }
+  .expand > summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-3) var(--sp-4);
+    font-weight: 600;
+    font-size: 13.5px;
+    color: var(--color-text);
+    background: var(--color-bg-glass);
+    transition: background-color 0.14s ease;
+  }
+  .expand > summary:hover { background: var(--color-bg-hover); }
+  .expand > summary::-webkit-details-marker { display: none; }
+  .expand > summary .ex-chevron { transition: transform 0.18s ease; color: var(--color-text-muted); }
+  .expand[open] > summary .ex-chevron { transform: rotate(90deg); }
+  .expand .expand-content { padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--color-border-subtle); }
+  .expand .expand-content p { margin: 0; color: var(--color-text-secondary); font-size: 13px; }
+
+  /* Page footer meta */
+  .page-footer {
+    margin-top: var(--sp-6);
+    padding-top: var(--sp-4);
+    border-top: 1px solid var(--color-border-subtle);
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--color-text-muted);
+  }
+  .page-footer .dot-sep { opacity: 0.4; }
+
+  /* Confluence sidebar header */
+  .space-head {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-2);
+  }
+  .space-head .space-glyph {
+    width: 28px; height: 28px;
+    border-radius: var(--radius-sm);
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, #60a5fa, #2563eb);
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    flex: 0 0 auto;
+  }
+  .space-head .space-name { font-size: 13.5px; font-weight: 650; }
+  .space-head .space-key { font-size: 11px; color: var(--color-text-muted); }
+  .space-bc {
+    font-size: 11px;
+    color: var(--color-text-muted);
+    margin-bottom: var(--sp-3);
+  }
+
+  .tree .row .page-icon { color: var(--color-info); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.001ms !important;
+      animation-duration: 0.001ms !important;
+    }
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap; border: 0;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===================== TOP BAR ===================== -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      </span>
+      <span>Knowledge Base</span>
+      <span class="sub">· CoWork OS</span>
+    </div>
+
+    <div class="switcher" role="tablist" aria-label="Knowledge backend">
+      <button role="tab" id="tab-obsidian" aria-selected="true" aria-controls="view-obsidian" data-view="obsidian">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l9-2 7 7-2 11-9 2-5-5z"/><path d="M13 2l2 9 5 2"/></svg>
+        Obsidian Vault
+      </button>
+      <button role="tab" id="tab-confluence" aria-selected="false" aria-controls="view-confluence" data-view="confluence" tabindex="-1">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16c4-6 7-6 11-2s7 4 7 4"/><path d="M21 8c-4 6-7 6-11 2S3 6 3 6"/></svg>
+        Confluence Space
+      </button>
+    </div>
+
+    <nav class="breadcrumb" id="breadcrumb" aria-label="Breadcrumb">
+      <span class="crumb">Engineering Vault</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      <span class="crumb">Projects</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+      <span class="crumb current">System Architecture</span>
+    </nav>
+
+    <div class="searchbox">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="search" aria-label="Search knowledge base" placeholder="Search notes, tags, content…" />
+      <kbd>⌘K</kbd>
+    </div>
+
+    <div class="topbar-actions">
+      <button class="icon-btn" aria-label="Toggle graph view" title="Graph view">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="8" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7 7.5 10 16M17 9.5 13.5 16.5"/></svg>
+      </button>
+      <button class="icon-btn" aria-label="Settings" title="Settings">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1-2.7H1a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H7a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.4 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================== WORKSPACE ===================== -->
+  <main class="workspace">
+
+    <!-- ============ VIEW 1: OBSIDIAN ============ -->
+    <div class="view" id="view-obsidian" role="tabpanel" aria-labelledby="tab-obsidian">
+
+      <!-- Left sidebar -->
+      <aside class="sidebar" aria-label="Vault files">
+        <div class="sidebar-head">
+          <div class="vault-pill">
+            <span class="dot" aria-hidden="true"></span>
+            Engineering Vault
+            <span class="count">142 notes</span>
+          </div>
+          <div class="filter-row">
+            <div class="filter">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+              <input type="search" aria-label="Filter vault files" placeholder="Filter files…" />
+            </div>
+            <button class="new-btn" aria-label="Create new note" title="New note">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <ul class="tree" role="tree" aria-label="Vault file tree">
+          <li role="treeitem" aria-expanded="true">
+            <button class="row" aria-expanded="true" data-toggle>
+              <svg class="chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+              <svg class="icon-folder" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2z"/></svg>
+              <span class="label">Daily Notes</span>
+            </button>
+            <ul class="children" role="group">
+              <li role="treeitem"><button class="row"><span class="leaf-spacer"></span><svg class="icon-file" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span class="label">2026-06-21.md</span></button></li>
+              <li role="treeitem"><button class="row"><span class="leaf-spacer"></span><svg class="icon-file" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span class="label">2026-06-20.md</span></button></li>
+            </ul>
+          </li>
+
+          <li role="treeitem" aria-expanded="true">
+            <button class="row" aria-expanded="true" data-toggle>
+              <svg class="chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+              <svg class="icon-folder" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2z"/></svg>
+              <span class="label">Projects</span>
+            </button>
+            <ul class="children" role="group">
+              <li role="treeitem" aria-expanded="true">
+                <button class="row" aria-expanded="true" data-toggle>
+                  <svg class="chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                  <svg class="icon-folder" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2z"/></svg>
+                  <span class="label">CoWork OS</span>
+                </button>
+                <ul class="children" role="group">
+                  <li role="treeitem"><button class="row active" aria-current="page"><span class="leaf-spacer"></span><svg class="icon-file" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span class="label">System Architecture.md</span></button></li>
+                  <li role="treeitem"><button class="row"><span class="leaf-spacer"></span><svg class="icon-file" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span class="label">Agent Runtime.md</span></button></li>
+                  <li role="treeitem"><button class="row"><span class="leaf-spacer"></span><svg class="icon-file" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span class="label">Security Model.md</span></button></li>
+                </ul>
+              </li>
+              <li role="treeitem"><button class="row"><span class="leaf-spacer"></span><svg class="icon-file" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span class="label">Roadmap Q3.md</span></button></li>
+            </ul>
+          </li>
+
+          <li role="treeitem" aria-expanded="false">
+            <button class="row" aria-expanded="false" data-toggle>
+              <svg class="chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+              <svg class="icon-folder" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2z"/></svg>
+              <span class="label">References</span>
+              <span class="meta">38</span>
+            </button>
+            <ul class="children" role="group" hidden>
+              <li role="treeitem"><button class="row"><span class="leaf-spacer"></span><svg class="icon-file" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg><span class="label">MCP Spec.md</span></button></li>
+            </ul>
+          </li>
+
+          <li class="group-label">Loose notes</li>
+          <li role="treeitem"><button class="row"><span class="leaf-spacer"></span><svg class="icon-file" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span class="label">Inbox.md</span></button></li>
+          <li role="treeitem"><button class="row"><span class="leaf-spacer"></span><svg class="icon-file" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span class="label">Scratchpad.md</span></button></li>
+        </ul>
+      </aside>
+
+      <!-- Main content -->
+      <section class="main" aria-label="Note content">
+        <article class="doc">
+          <!-- Frontmatter -->
+          <div class="frontmatter" aria-label="Note metadata">
+            <div class="fm-row">
+              <span class="fm-key">tags</span>
+              <span class="fm-val">
+                <span class="pill tag">#architecture</span>
+                <span class="pill tag">#cowork-os</span>
+                <span class="pill purple">#design-doc</span>
+              </span>
+            </div>
+            <div class="fm-row">
+              <span class="fm-key">aliases</span>
+              <span class="fm-val alias">Arch Overview, Core System Map</span>
+            </div>
+            <div class="fm-row">
+              <span class="fm-key">created</span>
+              <span class="fm-val">2026-05-02 &nbsp;·&nbsp; <span style="color:var(--color-text-muted)">updated</span> 2026-06-21</span>
+            </div>
+            <div class="fm-row">
+              <span class="fm-key">status</span>
+              <span class="fm-val"><span class="pill green">● living</span></span>
+            </div>
+          </div>
+
+          <h1>System Architecture</h1>
+          <p>CoWork OS is a <strong>GUI-first, CLI-capable</strong> local AI workbench. This note maps how the renderer, the agent runtime, and the knowledge layer fit together. For the runtime contract, see <a href="#" class="wikilink">Agent Runtime</a>; for the trust boundary, see <a href="#" class="wikilink">Security Model</a>.</p>
+
+          <h2>High-level flow</h2>
+          <p>Every operator action flows through the gateway before it reaches a provider. The renderer never talks to a model directly — it <em>always</em> goes through the runtime.</p>
+
+          <figure class="mermaid" aria-label="Mermaid diagram: request flow">
+            <span class="badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 4l9-2 7 7-2 11-9 2-5-5z"/></svg> Mermaid · flowchart</span>
+            <div class="flow">
+              <span class="node start">Renderer</span>
+              <span class="arrow">→</span>
+              <span class="node">Gateway</span>
+              <span class="arrow">→</span>
+              <span class="node decision"><span>Policy?</span></span>
+              <span class="arrow">→</span>
+              <span class="node">Runtime</span>
+              <span class="arrow">→</span>
+              <span class="node end">Provider</span>
+            </div>
+          </figure>
+
+          <div class="callout tip" role="note">
+            <div class="callout-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V18h6v-1.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>
+              Tip
+            </div>
+            <p>Keep the gateway stateless. Any per-session state belongs in the runtime so policy checks stay deterministic and replayable.</p>
+          </div>
+
+          <h2>Knowledge layer</h2>
+          <p>The vault is the source of truth for human-authored docs. Notes carry inline tags like <a href="#" class="hashtag">#design-doc</a> and <a href="#" class="hashtag">#needs-review</a>, which the indexer turns into a navigable graph.</p>
+
+          <!-- Transclusion -->
+          <div class="embed" aria-label="Embedded note: Gateway Contract">
+            <div class="embed-head">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              Embedded · <span class="ref">![[Gateway Contract#Invariants]]</span>
+            </div>
+            <div class="embed-body">
+              <h4>Gateway Contract — Invariants</h4>
+              <p>The gateway must reject any request lacking a signed policy token. It does not retry, does not cache, and never mutates the payload — it only routes and audits.</p>
+            </div>
+          </div>
+
+          <h2>Cost model</h2>
+          <p>Routing cost per request is estimated before dispatch. We weight token price against expected latency:</p>
+
+          <div class="math" aria-label="Equation: cost equals sum of token price plus lambda times latency">
+            <i>C</i><sub>req</sub> = <span class="frac"><span class="num">1</span><span class="den"><i>n</i></span></span> <span style="font-size:1.3em">∑</span><sub><i>i</i>=1</sub><sup><i>n</i></sup> ( <i>p</i><sub><i>i</i></sub> · <i>t</i><sub><i>i</i></sub> ) + λ · <i>L</i>
+          </div>
+
+          <h2>Routing snippet</h2>
+          <div class="code">
+            <div class="code-head">
+              <span class="lang">typescript</span>
+              <span>gateway/route.ts</span>
+              <button class="copy" aria-label="Copy code">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+            </div>
+<pre class="code-body"><span class="tok-com">// pick the cheapest provider that satisfies policy</span>
+<span class="tok-key">export function</span> <span class="tok-fn">route</span><span class="tok-punc">(</span><span class="tok-var">req</span><span class="tok-punc">:</span> <span class="tok-var">Request</span><span class="tok-punc">)</span><span class="tok-punc">:</span> <span class="tok-var">Provider</span> <span class="tok-punc">{</span>
+  <span class="tok-key">const</span> <span class="tok-var">eligible</span> <span class="tok-punc">=</span> <span class="tok-var">providers</span><span class="tok-punc">.</span><span class="tok-fn">filter</span><span class="tok-punc">(</span><span class="tok-var">p</span> <span class="tok-key">=&gt;</span> <span class="tok-fn">passesPolicy</span><span class="tok-punc">(</span><span class="tok-var">p</span><span class="tok-punc">,</span> <span class="tok-var">req</span><span class="tok-punc">))</span><span class="tok-punc">;</span>
+  <span class="tok-key">if</span> <span class="tok-punc">(</span><span class="tok-var">eligible</span><span class="tok-punc">.</span><span class="tok-var">length</span> <span class="tok-punc">===</span> <span class="tok-num">0</span><span class="tok-punc">)</span> <span class="tok-key">throw new</span> <span class="tok-fn">PolicyError</span><span class="tok-punc">(</span><span class="tok-str">"no eligible provider"</span><span class="tok-punc">);</span>
+  <span class="tok-key">return</span> <span class="tok-var">eligible</span><span class="tok-punc">.</span><span class="tok-fn">sort</span><span class="tok-punc">(</span><span class="tok-punc">(</span><span class="tok-var">a</span><span class="tok-punc">,</span> <span class="tok-var">b</span><span class="tok-punc">)</span> <span class="tok-key">=&gt;</span> <span class="tok-fn">cost</span><span class="tok-punc">(</span><span class="tok-var">a</span><span class="tok-punc">)</span> <span class="tok-punc">-</span> <span class="tok-fn">cost</span><span class="tok-punc">(</span><span class="tok-var">b</span><span class="tok-punc">))</span><span class="tok-punc">[</span><span class="tok-num">0</span><span class="tok-punc">];</span>
+<span class="tok-punc">}</span></pre>
+          </div>
+
+          <p>Related: <a href="#" class="wikilink">Provider Registry</a> · <a href="#" class="wikilink">Roadmap Q3</a></p>
+        </article>
+      </section>
+
+      <!-- Right panel: backlinks -->
+      <aside class="rightpanel" aria-label="Backlinks">
+        <div class="rp-section">
+          <div class="rp-title">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>
+            Linked mentions
+            <span class="num">3</span>
+          </div>
+          <p style="font-size:11.5px;color:var(--color-text-muted);margin:0 0 12px;">3 notes link to this page</p>
+
+          <button class="backlink">
+            <span class="bl-title">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
+              Agent Runtime
+            </span>
+            <span class="bl-snippet">…the runtime is the only consumer of <mark>[[System Architecture]]</mark>'s gateway contract, so it…</span>
+          </button>
+
+          <button class="backlink">
+            <span class="bl-title">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
+              Security Model
+            </span>
+            <span class="bl-snippet">…trust boundary defined in <mark>[[System Architecture]]</mark> means the renderer is never trusted…</span>
+          </button>
+
+          <button class="backlink">
+            <span class="bl-title">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
+              Roadmap Q3
+            </span>
+            <span class="bl-snippet">…Q3 work refactors the cost model from <mark>[[System Architecture#Cost model]]</mark> into…</span>
+          </button>
+        </div>
+
+        <div class="rp-section">
+          <div class="rp-title">Unlinked mentions <span class="num">2</span></div>
+          <button class="backlink">
+            <span class="bl-title" style="color:var(--color-text-secondary)">Onboarding.md</span>
+            <span class="bl-snippet">…read the system architecture doc before touching the gateway…</span>
+          </button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ============ VIEW 2: CONFLUENCE ============ -->
+    <div class="view" id="view-confluence" role="tabpanel" aria-labelledby="tab-confluence" hidden>
+
+      <!-- Left sidebar -->
+      <aside class="sidebar" aria-label="Confluence pages">
+        <div class="sidebar-head">
+          <div class="space-head">
+            <span class="space-glyph" aria-hidden="true">EN</span>
+            <span>
+              <span class="space-name" style="display:block">Engineering</span>
+              <span class="space-key">SPACE · ENG</span>
+            </span>
+          </div>
+          <div class="space-bc">Spaces / Engineering / Pages</div>
+          <div class="filter-row">
+            <div class="filter">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+              <input type="search" aria-label="Search pages in space" placeholder="Search pages…" />
+            </div>
+          </div>
+        </div>
+
+        <ul class="tree" role="tree" aria-label="Confluence page tree">
+          <li role="treeitem" aria-expanded="true">
+            <button class="row" aria-expanded="true" data-toggle>
+              <svg class="chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+              <svg class="page-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+              <span class="label">Engineering Home</span>
+            </button>
+            <ul class="children" role="group">
+              <li role="treeitem" aria-expanded="true">
+                <button class="row" aria-expanded="true" data-toggle>
+                  <svg class="chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                  <svg class="page-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+                  <span class="label">Platform</span>
+                </button>
+                <ul class="children" role="group">
+                  <li role="treeitem"><button class="row active" aria-current="page"><span class="leaf-spacer"></span><svg class="page-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><span class="label">Deployment Runbook</span></button></li>
+                  <li role="treeitem"><button class="row"><span class="leaf-spacer"></span><svg class="page-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg><span class="label">Incident Response</span></button></li>
+                </ul>
+              </li>
+              <li role="treeitem"><button class="row"><span class="leaf-spacer"></span><svg class="page-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg><span class="label">Onboarding Guide</span></button></li>
+              <li role="treeitem"><button class="row"><span class="leaf-spacer"></span><svg class="page-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg><span class="label">Coding Standards</span></button></li>
+            </ul>
+          </li>
+          <li role="treeitem" aria-expanded="false">
+            <button class="row" aria-expanded="false" data-toggle>
+              <svg class="chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+              <svg class="page-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>
+              <span class="label">Architecture Decisions</span>
+              <span class="meta">12</span>
+            </button>
+            <ul class="children" role="group" hidden>
+              <li role="treeitem"><button class="row"><span class="leaf-spacer"></span><svg class="page-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg><span class="label">ADR-001 Gateway</span></button></li>
+            </ul>
+          </li>
+        </ul>
+      </aside>
+
+      <!-- Main content -->
+      <section class="main" aria-label="Page content">
+        <article class="doc">
+          <h1 class="page-title">Deployment Runbook</h1>
+          <div class="label-row">
+            <span class="label"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22l-9-9V3h10z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg> runbook</span>
+            <span class="label">production</span>
+            <span class="label">on-call</span>
+            <span class="label">platform</span>
+          </div>
+
+          <p>This runbook covers the standard production deploy for CoWork OS. Follow it top to bottom. Owned by the Platform team; ping <a href="#" class="mention"><span class="avatar b" aria-hidden="true">DM</span>Dana Mireles</a> for exceptions.</p>
+
+          <div class="panel info" role="note">
+            <span class="panel-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span>
+            <div class="panel-body">
+              <strong>Before you start</strong>
+              <p>Confirm the release branch is green in CI and that the staging smoke test has passed within the last 2 hours.</p>
+            </div>
+          </div>
+
+          <h2>Deploy steps</h2>
+          <table class="ctable">
+            <thead>
+              <tr><th style="width:48px">#</th><th>Step</th><th>Owner</th><th style="width:120px">Status</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>1</td><td>Tag release & freeze branch</td><td>Release captain</td><td><span class="lozenge done">Done</span></td></tr>
+              <tr><td>2</td><td>Run database migrations</td><td>Platform</td><td><span class="lozenge done">Done</span></td></tr>
+              <tr><td>3</td><td>Roll out to canary (5%)</td><td>Platform</td><td><span class="lozenge prog">In progress</span></td></tr>
+              <tr><td>4</td><td>Full rollout & verify dashboards</td><td>On-call</td><td><span class="lozenge todo">To do</span></td></tr>
+            </tbody>
+          </table>
+
+          <div class="panel warn" role="note">
+            <span class="panel-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></span>
+            <div class="panel-body">
+              <strong>Do not skip the canary</strong>
+              <p>Skipping the 5% canary has caused two of our last three incidents. Wait the full 15-minute bake before proceeding to step 4.</p>
+            </div>
+          </div>
+
+          <h2>Rollback macro</h2>
+          <div class="code">
+            <div class="code-head">
+              <span class="lang">bash</span>
+              <span>Code macro</span>
+              <button class="copy" aria-label="Copy code">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+            </div>
+<pre class="code-body"><span class="tok-com"># roll back to the previous known-good release</span>
+<span class="tok-fn">cowork</span> deploy rollback <span class="tok-punc">\</span>
+  <span class="tok-punc">--</span>service<span class="tok-punc">=</span><span class="tok-str">gateway</span> <span class="tok-punc">\</span>
+  <span class="tok-punc">--</span>to<span class="tok-punc">=</span><span class="tok-str">"$(cowork releases last-stable)"</span> <span class="tok-punc">\</span>
+  <span class="tok-punc">--</span>confirm</pre>
+          </div>
+
+          <details class="expand">
+            <summary>
+              <svg class="ex-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+              Post-deploy verification checklist
+            </summary>
+            <div class="expand-content">
+              <p>Error rate &lt; 0.5% for 10 min · p95 latency within SLO · no new Sentry issues · synthetic login flow passing · on-call ack in <a href="#" class="mention"><span class="avatar c" aria-hidden="true">SK</span>Sam Kettle</a>'s channel.</p>
+            </div>
+          </details>
+
+          <!-- Page footer meta -->
+          <footer class="page-footer">
+            <span style="display:inline-flex;align-items:center;gap:6px;"><span class="avatar a" aria-hidden="true">DM</span> Last edited by <strong style="color:var(--color-text-secondary)">Dana Mireles</strong></span>
+            <span class="dot-sep">·</span>
+            <span>2 hours ago</span>
+            <span class="dot-sep">·</span>
+            <span>v14</span>
+            <span class="dot-sep">·</span>
+            <span>4 labels</span>
+          </footer>
+        </article>
+      </section>
+
+      <!-- Right panel: page info -->
+      <aside class="rightpanel" aria-label="Page information">
+        <div class="rp-section">
+          <div class="rp-title">Page info</div>
+          <div class="info-grid">
+            <div class="info-item">
+              <div class="ii-key">Space</div>
+              <div class="ii-val"><span class="avatar b" aria-hidden="true" style="border-radius:5px">EN</span> Engineering</div>
+            </div>
+            <div class="info-item">
+              <div class="ii-key">Parent</div>
+              <div class="ii-val"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--color-info)" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg> Platform</div>
+            </div>
+            <div class="info-item">
+              <div class="ii-key">Version</div>
+              <div class="ii-val">v14 · updated 2h ago</div>
+            </div>
+            <div class="info-item">
+              <div class="ii-key">Owner</div>
+              <div class="ii-val"><span class="avatar a" aria-hidden="true">DM</span> Dana Mireles</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rp-section">
+          <div class="rp-title">Labels</div>
+          <div class="label-row" style="margin:0">
+            <span class="label">runbook</span>
+            <span class="label">production</span>
+            <span class="label">on-call</span>
+            <span class="label">platform</span>
+          </div>
+        </div>
+
+        <div class="rp-section">
+          <div class="rp-title">Restrictions</div>
+          <div class="info-item">
+            <div class="ii-val" style="gap:6px">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--color-warning)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              Editing limited to <strong style="color:var(--color-text-secondary)">Platform</strong>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  // ---- Backend tab switcher (accessible) ----
+  (function () {
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+    const breadcrumbs = {
+      obsidian: '<span class="crumb">Engineering Vault</span>__SEP__<span class="crumb">Projects</span>__SEP__<span class="crumb current">System Architecture</span>',
+      confluence: '<span class="crumb">Engineering</span>__SEP__<span class="crumb">Platform</span>__SEP__<span class="crumb current">Deployment Runbook</span>'
+    };
+    const chevron = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>';
+
+    function select(tab) {
+      tabs.forEach(t => {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        const panel = document.getElementById(t.getAttribute('aria-controls'));
+        if (panel) panel.hidden = !on;
+      });
+      const view = tab.dataset.view;
+      const bc = document.getElementById('breadcrumb');
+      if (bc && breadcrumbs[view]) bc.innerHTML = breadcrumbs[view].split('__SEP__').join(chevron);
+    }
+
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => select(tab));
+      tab.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        const next = e.key === 'ArrowRight' ? (i + 1) % tabs.length : (i - 1 + tabs.length) % tabs.length;
+        tabs[next].focus();
+        select(tabs[next]);
+      });
+    });
+  })();
+
+  // ---- Tree folder expand / collapse ----
+  (function () {
+    document.querySelectorAll('[data-toggle]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const expanded = btn.getAttribute('aria-expanded') === 'true';
+        btn.setAttribute('aria-expanded', String(!expanded));
+        const li = btn.closest('[role="treeitem"]');
+        if (li) li.setAttribute('aria-expanded', String(!expanded));
+        const group = btn.nextElementSibling;
+        if (group && group.classList.contains('children')) group.hidden = expanded;
+      });
+    });
+  })();
+</script>
+</body>
+</html>
