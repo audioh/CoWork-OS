@@ -614,7 +614,7 @@ function normalizeMicrosoftScope(scope: string): string {
   return scope.trim().toLowerCase();
 }
 
-function microsoftScopesIncludeAll(granted: string[] | undefined, required: readonly string[]): boolean {
+function microsoftScopesIncludeAll(granted: readonly string[] | undefined, required: readonly string[]): boolean {
   if (!granted || granted.length === 0) return false;
   const grantedSet = new Set(granted.map(normalizeMicrosoftScope).filter(Boolean));
   return required.every((scope) => {
