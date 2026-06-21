@@ -3320,7 +3320,23 @@ contextBridge.exposeInMainWorld("electronAPI", {
     tenant?: string;
     loginHint?: string;
     prompt?: "select_account" | "consent";
+    authFlow?: "auth-code" | "device-code";
   }) => ipcRenderer.invoke(IPC_CHANNELS.MCP_CONNECTOR_OAUTH_START, payload),
+  onConnectorOAuthDeviceCode: (callback: (data: {
+    userCode: string;
+    verificationUri: string;
+    message?: string;
+    expiresIn?: number;
+  }) => void) => {
+    const subscription = (_: Any, data: {
+      userCode: string;
+      verificationUri: string;
+      message?: string;
+      expiresIn?: number;
+    }) => callback(data);
+    ipcRenderer.on(IPC_CHANNELS.MCP_CONNECTOR_OAUTH_DEVICE_CODE, subscription);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.MCP_CONNECTOR_OAUTH_DEVICE_CODE, subscription);
+  },
 
   // MCP Status change event listener
   onMCPStatusChange: (callback: (status: Any[]) => void) => {
@@ -5724,6 +5740,12 @@ export interface ElectronAPI {
     displayName?: string,
   ) => Promise<string>;
   onGatewayMessage: (callback: (data: Any) => void) => () => void;
+  onConnectorOAuthDeviceCode: (callback: (data: {
+    userCode: string;
+    verificationUri: string;
+    message?: string;
+    expiresIn?: number;
+  }) => void) => () => void;
   onGatewayUsersUpdated: (
     callback: (data: { channelId: string; channelType: string }) => void,
   ) => () => void;
@@ -6504,6 +6526,7 @@ export interface ElectronAPI {
     tenant?: string;
     loginHint?: string;
     prompt?: "select_account" | "consent";
+    authFlow?: "auth-code" | "device-code";
   }) => Promise<{
     provider:
       | "salesforce"

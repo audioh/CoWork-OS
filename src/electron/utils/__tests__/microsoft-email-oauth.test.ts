@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   MICROSOFT_EMAIL_GRAPH_SEND_SCOPES,
@@ -7,7 +7,16 @@ import {
   normalizeMicrosoftEmailRequestScopes,
   normalizeMicrosoftEmailReadScopes,
 } from "../../../shared/microsoft-email";
-import { buildMicrosoftEmailAuthorizeUrl, mapMicrosoftAuthError } from "../microsoft-email-oauth";
+import {
+  buildMicrosoftEmailAuthorizeUrl,
+  mapMicrosoftAuthError,
+  startMicrosoftEmailDeviceCodeOAuth,
+} from "../microsoft-email-oauth";
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("buildMicrosoftEmailAuthorizeUrl", () => {
   it("uses a single supported prompt value for Microsoft auth", () => {
@@ -197,5 +206,141 @@ describe("normalizeMicrosoftEmailRequestScopes", () => {
     expect(normalizeMicrosoftEmailRequestScopes(MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES, true)).toEqual(
       MICROSOFT_EMAIL_GRAPH_SEND_SCOPES,
     );
+  });
+});
+
+describe("startMicrosoftEmailDeviceCodeOAuth", () => {
+  it("requests a device code, emits the prompt, and polls until success", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({
+          device_code: "device-code",
+          user_code: "ABCD-EFGH",
+          verification_uri: "https://microsoft.com/devicelogin",
+          message: "Use ABCD-EFGH",
+          expires_in: 900,
+          interval: 1,
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        statusText: "Bad Request",
+        text: async () => JSON.stringify({ error: "authorization_pending" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({
+          access_token: "access-token",
+          refresh_token: "refresh-token",
+          expires_in: 3600,
+          token_type: "Bearer",
+          scope: MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES.join(" "),
+        }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const onPrompt = vi.fn();
+    const resultPromise = startMicrosoftEmailDeviceCodeOAuth(
+      { clientId: "client-id", tenant: "organizations" },
+      onPrompt,
+    );
+
+    await vi.waitFor(() => expect(onPrompt).toHaveBeenCalledOnce());
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(1000);
+    const result = await resultPromise;
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const [deviceUrl, deviceRequest] = fetchMock.mock.calls[0];
+    expect(deviceUrl).toBe("https://login.microsoftonline.com/organizations/oauth2/v2.0/devicecode");
+    const deviceBody = new URLSearchParams(deviceRequest.body);
+    expect(deviceBody.get("client_id")).toBe("client-id");
+    expect(deviceBody.get("scope")).toBe(MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES.join(" "));
+    expect(onPrompt).toHaveBeenCalledWith({
+      userCode: "ABCD-EFGH",
+      verificationUri: "https://microsoft.com/devicelogin",
+      message: "Use ABCD-EFGH",
+      expiresIn: 900,
+    });
+    expect(result).toMatchObject({
+      accessToken: "access-token",
+      refreshToken: "refresh-token",
+      expiresIn: 3600,
+      tokenType: "Bearer",
+      scopes: MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES,
+    });
+  });
+
+  it("backs off when Microsoft returns slow_down", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({
+          device_code: "device-code",
+          user_code: "ABCD-EFGH",
+          verification_uri: "https://microsoft.com/devicelogin",
+          expires_in: 900,
+          interval: 1,
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        statusText: "Bad Request",
+        text: async () => JSON.stringify({ error: "slow_down" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({ access_token: "access-token" }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const resultPromise = startMicrosoftEmailDeviceCodeOAuth(
+      { clientId: "client-id" },
+      vi.fn(),
+    );
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    await expect(resultPromise).resolves.toMatchObject({ accessToken: "access-token" });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("fails with a mapped message when the device code expires", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({
+          device_code: "device-code",
+          user_code: "ABCD-EFGH",
+          verification_uri: "https://microsoft.com/devicelogin",
+          expires_in: 900,
+          interval: 1,
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        statusText: "Bad Request",
+        text: async () => JSON.stringify({ error: "expired_token" }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const resultPromise = startMicrosoftEmailDeviceCodeOAuth(
+      { clientId: "client-id" },
+      vi.fn(),
+    );
+    const rejection = expect(resultPromise).rejects.toThrow("Device code expired");
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await vi.advanceTimersByTimeAsync(1000);
+    await rejection;
   });
 });

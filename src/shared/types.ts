@@ -8476,6 +8476,7 @@ export const IPC_CHANNELS = {
 
   // MCP Connector OAuth
   MCP_CONNECTOR_OAUTH_START: "mcp:connectorOAuthStart",
+  MCP_CONNECTOR_OAUTH_DEVICE_CODE: "mcp:connector-oauth:device-code",
 
   // MCP Host
   MCP_HOST_START: "mcp:hostStart",
