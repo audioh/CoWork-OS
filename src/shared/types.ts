@@ -8476,6 +8476,9 @@ export const IPC_CHANNELS = {
 
   // MCP Connector OAuth
   MCP_CONNECTOR_OAUTH_START: "mcp:connectorOAuthStart",
+  MCP_MS365_DEVICE_CODE_START: "mcp:ms365DeviceCodeStart",
+  MCP_MS365_DEVICE_CODE_POLL: "mcp:ms365DeviceCodePoll",
+  MCP_MS365_DEVICE_CODE_CANCEL: "mcp:ms365DeviceCodeCancel",
 
   // MCP Host
   MCP_HOST_START: "mcp:hostStart",

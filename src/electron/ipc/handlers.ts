@@ -277,6 +277,7 @@ import { testGoogleWorkspaceConnection } from "../utils/google-workspace-api";
 import { testDropboxConnection } from "../utils/dropbox-api";
 import { testSharePointConnection } from "../utils/sharepoint-api";
 import { startConnectorOAuth } from "../mcp/oauth/connector-oauth";
+import { Ms365DeviceCodeAuth } from "../mcp/oauth/ms365-device-code";
 import {
   startGoogleWorkspaceOAuth,
   startGoogleWorkspaceOAuthGetLink,
@@ -329,6 +330,8 @@ import {
   MCPServerUpdateSchema,
   MCPSettingsSchema,
   MCPRegistrySearchSchema,
+  MCPMs365DeviceCodeStartSchema,
+  MCPMs365DeviceCodePollSchema,
   HookMappingSchema,
 } from "../utils/validation";
 import {
@@ -11108,6 +11111,14 @@ function setupMCPHandlers(): void {
     IPC_CHANNELS.MCP_CONNECTOR_OAUTH_START,
     RATE_LIMIT_CONFIGS.expensive,
   );
+  rateLimiter.configure(
+    IPC_CHANNELS.MCP_MS365_DEVICE_CODE_START,
+    RATE_LIMIT_CONFIGS.expensive,
+  );
+  rateLimiter.configure(
+    IPC_CHANNELS.MCP_MS365_DEVICE_CODE_POLL,
+    RATE_LIMIT_CONFIGS.expensive,
+  );
 
   // Initialize MCP settings manager
   MCPSettingsManager.initialize();
@@ -11312,6 +11323,35 @@ function setupMCPHandlers(): void {
       "connector oauth",
     );
     return startConnectorOAuth(validated);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.MCP_MS365_DEVICE_CODE_START, async (_, payload) => {
+    checkRateLimit(IPC_CHANNELS.MCP_MS365_DEVICE_CODE_START);
+    const validated = validateInput(
+      MCPMs365DeviceCodeStartSchema,
+      payload || {},
+      "Microsoft 365 device-code start",
+    );
+    return Ms365DeviceCodeAuth.start(validated);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.MCP_MS365_DEVICE_CODE_POLL, async (_, payload) => {
+    checkRateLimit(IPC_CHANNELS.MCP_MS365_DEVICE_CODE_POLL);
+    const validated = validateInput(
+      MCPMs365DeviceCodePollSchema,
+      payload || {},
+      "Microsoft 365 device-code poll",
+    );
+    return Ms365DeviceCodeAuth.poll(validated.serverId);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.MCP_MS365_DEVICE_CODE_CANCEL, async (_, payload) => {
+    const validated = validateInput(
+      MCPMs365DeviceCodePollSchema,
+      payload || {},
+      "Microsoft 365 device-code cancel",
+    );
+    return Ms365DeviceCodeAuth.cancel(validated.serverId);
   });
 
   // MCP Host handlers
