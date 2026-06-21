@@ -28,6 +28,7 @@ type EmailProvider =
 
 type EmailAuthMethod = "password" | "oauth";
 type EmailTestResult = { success: boolean; error?: string; message?: string };
+type DeviceCodePrompt = { userCode: string; verificationUri: string; message?: string };
 
 interface EmailProviderDef {
   id: EmailProvider;
@@ -224,6 +225,7 @@ interface EmailProviderModalProps {
   oauthBusy: boolean;
   oauthError: string | null;
   oauthConnected: boolean;
+  deviceCodePrompt: DeviceCodePrompt | null;
   onConnectMicrosoftOAuth: () => void;
   onClose: () => void;
   onSubmit: () => void;
@@ -267,6 +269,7 @@ export function EmailSettings({ onStatusChange }: EmailSettingsProps) {
   const [selectedProvider, setSelectedProvider] = useState<EmailProvider | null>(null);
   const [oauthBusy, setOauthBusy] = useState(false);
   const [oauthError, setOauthError] = useState<string | null>(null);
+  const [deviceCodePrompt, setDeviceCodePrompt] = useState<DeviceCodePrompt | null>(null);
 
   const clearMicrosoftOAuthState = useCallback(() => {
     setEmailAccessToken("");
@@ -426,6 +429,8 @@ export function EmailSettings({ onStatusChange }: EmailSettingsProps) {
   };
 
   const handleMicrosoftOAuthConnect = async (options?: { persistToChannel?: boolean }) => {
+    let unsub: (() => void) | undefined;
+
     try {
       if (!emailOauthClientId.trim()) {
         setOauthError("Client ID is required to start Microsoft OAuth.");
@@ -435,15 +440,32 @@ export function EmailSettings({ onStatusChange }: EmailSettingsProps) {
       setOauthBusy(true);
       setOauthError(null);
       setTestResult(null);
+      setDeviceCodePrompt(null);
+
+      const requestedTenant = emailOauthTenant.trim();
+      const shouldDefaultToWorkTenant = selectedProvider === "microsoft365" || isLegacyMicrosoft365PasswordConfig;
+      const tenant =
+        requestedTenant && !(shouldDefaultToWorkTenant && requestedTenant === MICROSOFT_EMAIL_DEFAULT_TENANT)
+          ? requestedTenant
+          : shouldDefaultToWorkTenant
+            ? MICROSOFT_EMAIL_WORK_TENANT
+            : MICROSOFT_EMAIL_DEFAULT_TENANT;
+      const useDeviceCodeFlow =
+        selectedProvider === "microsoft365" ||
+        isLegacyMicrosoft365PasswordConfig ||
+        tenant.toLowerCase() !== MICROSOFT_EMAIL_DEFAULT_TENANT;
+
+      unsub = window.electronAPI.onConnectorOAuthDeviceCode((prompt) => setDeviceCodePrompt(prompt));
 
       const result = await window.electronAPI.startConnectorOAuth({
         provider: "microsoft-email",
         clientId: emailOauthClientId.trim(),
         clientSecret: emailOauthClientSecret.trim() || undefined,
-        tenant: emailOauthTenant.trim() || MICROSOFT_EMAIL_DEFAULT_TENANT,
+        tenant,
         scopes: [...MICROSOFT_EMAIL_GRAPH_READWRITE_SCOPES],
         loginHint: email.trim() || undefined,
         prompt: options?.persistToChannel ? "consent" : undefined,
+        ...(useDeviceCodeFlow ? { authFlow: "device-code" as const } : {}),
       });
 
       const tokenExpiresAt = result.expiresIn ? Date.now() + result.expiresIn * 1000 : undefined;
@@ -463,7 +485,7 @@ export function EmailSettings({ onStatusChange }: EmailSettingsProps) {
           authMethod: "oauth",
           oauthProvider: "microsoft",
           oauthClientId: emailOauthClientId.trim(),
-          oauthTenant: emailOauthTenant.trim() || MICROSOFT_EMAIL_DEFAULT_TENANT,
+          oauthTenant: tenant,
           accessToken: result.accessToken,
           tokenExpiresAt,
           scopes,
@@ -500,6 +522,8 @@ export function EmailSettings({ onStatusChange }: EmailSettingsProps) {
         setTestResult({ success: false, error: error.message || "Microsoft OAuth failed" });
       }
     } finally {
+      unsub?.();
+      setDeviceCodePrompt(null);
       setOauthBusy(false);
     }
   };
@@ -689,6 +713,7 @@ export function EmailSettings({ onStatusChange }: EmailSettingsProps) {
             oauthBusy={oauthBusy}
             oauthError={oauthError}
             oauthConnected={Boolean(emailAccessToken || emailRefreshToken)}
+            deviceCodePrompt={deviceCodePrompt}
             onConnectMicrosoftOAuth={handleMicrosoftOAuthConnect}
             onClose={() => setSelectedProvider(null)}
             onSubmit={handleAddChannel}
@@ -786,6 +811,7 @@ export function EmailSettings({ onStatusChange }: EmailSettingsProps) {
               >
                 {oauthBusy ? "Opening Microsoft sign-in..." : "Reconnect with Microsoft 365 sign-in"}
               </button>
+              {deviceCodePrompt && <DeviceCodePromptCard prompt={deviceCodePrompt} />}
               {oauthError && <p className="settings-hint warning">OAuth error: {oauthError}</p>}
             </div>
           </div>
@@ -802,6 +828,46 @@ export function EmailSettings({ onStatusChange }: EmailSettingsProps) {
         )}
       </div>
 
+    </div>
+  );
+}
+
+function DeviceCodePromptCard({ prompt }: { prompt: DeviceCodePrompt }) {
+  const handleCopy = () => {
+    void navigator.clipboard.writeText(prompt.userCode).catch(() => undefined);
+  };
+
+  return (
+    <div
+      className="test-result success"
+      role="status"
+      aria-live="polite"
+      style={{ display: "block", marginTop: "10px" }}
+    >
+      <strong>Sign in with this Microsoft device code</strong>
+      <div
+        style={{
+          fontFamily: "var(--font-mono)",
+          fontSize: "24px",
+          fontWeight: 700,
+          letterSpacing: "0.08em",
+          margin: "8px 0",
+        }}
+      >
+        {prompt.userCode}
+      </div>
+      {prompt.message && <p className="settings-hint">{prompt.message}</p>}
+      <p className="settings-hint">
+        Open{" "}
+        <a href={prompt.verificationUri} target="_blank" rel="noreferrer">
+          {prompt.verificationUri}
+        </a>{" "}
+        and enter the code above.
+      </p>
+      <button type="button" className="button-secondary" onClick={handleCopy}>
+        Copy
+      </button>
+      <p className="settings-hint">Waiting for you to sign in…</p>
     </div>
   );
 }
@@ -850,6 +916,7 @@ function EmailProviderModal({
   oauthBusy,
   oauthError,
   oauthConnected,
+  deviceCodePrompt,
   onConnectMicrosoftOAuth,
   onClose,
   onSubmit,
@@ -1035,6 +1102,7 @@ function EmailProviderModal({
                     {oauthConnected && (
                       <p className="settings-hint">Microsoft account authorized successfully.</p>
                     )}
+                    {deviceCodePrompt && <DeviceCodePromptCard prompt={deviceCodePrompt} />}
                     {oauthError && <p className="settings-hint warning">OAuth error: {oauthError}</p>}
                   </div>
                 </>
