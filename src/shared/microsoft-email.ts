@@ -14,7 +14,18 @@ export const MICROSOFT_EMAIL_GRAPH_SEND_SCOPES = [
   "offline_access",
 ] as const;
 
+/**
+ * OAuth authority tenant used for personal Outlook.com/Hotmail/Live/MSN mailboxes.
+ * `consumers` restricts sign-in to Microsoft personal accounts.
+ */
 export const MICROSOFT_EMAIL_DEFAULT_TENANT = "consumers";
+/**
+ * OAuth authority tenant used for Microsoft 365 work/school (organization) mailboxes.
+ * `organizations` allows any Entra ID tenant (single- and multi-tenant orgs) while
+ * excluding personal accounts. Use `common` only when a single registration must
+ * accept both personal and work accounts.
+ */
+export const MICROSOFT_EMAIL_WORK_TENANT = "organizations";
 export const MICROSOFT_EMAIL_OAUTH_PROVIDER = "microsoft";
 
 export const MICROSOFT_GRAPH_MAIL_READWRITE_SCOPE = "https://graph.microsoft.com/Mail.ReadWrite";
