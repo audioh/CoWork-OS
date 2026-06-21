@@ -177,3 +177,210 @@
   color: var(--color-text-secondary);
   font-size: 13px;
 }
+
+.knowledge-base-inline-error,
+.obsidian-vault-error {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-danger, #dc2626);
+  border-radius: var(--radius-sm);
+  color: var(--color-danger, #dc2626);
+  font-size: 13px;
+}
+
+.knowledge-base-document-preview {
+  padding: 28px;
+}
+
+.knowledge-base-document-preview h2 {
+  margin: 0 0 8px;
+  color: var(--color-text);
+  font-size: 22px;
+}
+
+.knowledge-base-document-preview p:last-child {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.obsidian-vault-config,
+.obsidian-file-tree {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.obsidian-vault-add-button,
+.obsidian-vault-row,
+.obsidian-tree-row,
+.obsidian-tree-search,
+.obsidian-tree-menu button {
+  min-height: 32px;
+  border-radius: var(--radius-sm);
+}
+
+.obsidian-vault-add-button,
+.obsidian-tree-menu button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-primary);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.obsidian-vault-add-button:hover,
+.obsidian-tree-menu button:hover {
+  background: var(--color-bg-hover);
+}
+
+.obsidian-vault-list,
+.obsidian-tree-rows {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 4px;
+  overflow: auto;
+}
+
+.obsidian-vault-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  align-items: center;
+  border: 1px solid transparent;
+}
+
+.obsidian-vault-row.active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-subtle);
+}
+
+.obsidian-vault-row > button:first-child,
+.obsidian-tree-main-button {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.obsidian-vault-row > button:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 8px;
+}
+
+.obsidian-vault-name {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.obsidian-vault-path {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.obsidian-vault-icon-button,
+.obsidian-tree-context-button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.obsidian-vault-icon-button:hover,
+.obsidian-tree-context-button:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text);
+}
+
+.obsidian-tree-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-primary);
+  color: var(--color-text-muted);
+}
+
+.obsidian-tree-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.obsidian-tree-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px;
+  align-items: center;
+  padding-right: 2px;
+}
+
+.obsidian-tree-row:hover {
+  background: var(--color-bg-hover);
+}
+
+.obsidian-tree-main-button {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  color: var(--color-text-secondary);
+}
+
+.obsidian-tree-main-button span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.obsidian-tree-main-button:hover {
+  color: var(--color-text);
+}
+
+.obsidian-tree-main-button .expanded {
+  transform: rotate(90deg);
+}
+
+.obsidian-tree-spacer {
+  width: 14px;
+  flex: 0 0 14px;
+}
+
+.obsidian-tree-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-sm);
+}

@@ -406,6 +406,12 @@ import {
 import { createLogger, setLogObserver } from "../utils/logger";
 import { isApprovedImportFile } from "../security/file-import-approvals";
 import { FileProvenanceRegistry } from "../security/file-provenance-registry";
+import { ObsidianVaultService } from "../knowledge-base/ObsidianVaultService";
+import type {
+  ObsidianCreateNoteInput,
+  ObsidianDeleteNoteInput,
+  ObsidianMoveNoteInput,
+} from "../../shared/obsidian-vault-types";
 
 type FileViewerRequestOptions = {
   workspacePath?: string;
@@ -1533,6 +1539,7 @@ export async function setupIpcHandlers(
   const workspacePermissionRuleRepo = new WorkspacePermissionRuleRepository(db);
   const agentRoleRepo = new AgentRoleRepository(db);
   const activityRepo = new ActivityRepository(db);
+  const obsidianVaultService = new ObsidianVaultService();
   const mentionRepo = new MentionRepository(db);
   const teamRepo = new AgentTeamRepository(db);
   const teamMemberRepo = new AgentTeamMemberRepository(db);
@@ -3227,6 +3234,59 @@ export async function setupIpcHandlers(
       );
       return collectLlmWikiVaultSummary(payload.workspacePath, payload.vaultPath);
     },
+  );
+
+  ipcMain.handle(IPC_CHANNELS.OBSIDIAN_VAULT_LIST, async (_, workspaceId: string) => {
+    return obsidianVaultService.listVaults(workspaceId);
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.OBSIDIAN_VAULT_ADD,
+    async (
+      _,
+      data: {
+        workspaceId: string;
+        name: string;
+        rootPath: string;
+        makeDefault?: boolean;
+      },
+    ) => obsidianVaultService.addVault(data),
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.OBSIDIAN_VAULT_UPDATE,
+    async (
+      _,
+      data: {
+        vaultId: string;
+        patch: { name?: string; archiveDirectory?: string; isDefault?: boolean };
+      },
+    ) => obsidianVaultService.updateVault(data.vaultId, data.patch),
+  );
+
+  ipcMain.handle(IPC_CHANNELS.OBSIDIAN_VAULT_REMOVE, async (_, vaultId: string) => {
+    await obsidianVaultService.removeVault(vaultId);
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.OBSIDIAN_VAULT_FILE_TREE,
+    async (_, data: { vaultId: string; root?: string; maxDepth?: number }) =>
+      obsidianVaultService.getFileTree(data),
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.OBSIDIAN_VAULT_CREATE_NOTE,
+    async (_, data: ObsidianCreateNoteInput) => obsidianVaultService.createNote(data),
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.OBSIDIAN_VAULT_MOVE_NOTE,
+    async (_, data: ObsidianMoveNoteInput) => obsidianVaultService.moveNote(data),
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.OBSIDIAN_VAULT_DELETE_NOTE,
+    async (_, data: ObsidianDeleteNoteInput) => obsidianVaultService.deleteNote(data),
   );
 
   // File import handler - copy selected files into the workspace for attachment use

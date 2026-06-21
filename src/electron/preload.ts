@@ -25,6 +25,13 @@ import type {
   EditableDocumentBlock,
 } from "../shared/document-preview";
 import type {
+  ObsidianCreateNoteInput,
+  ObsidianDeleteNoteInput,
+  ObsidianFileTreeNode,
+  ObsidianMoveNoteInput,
+  ObsidianVaultConfig,
+} from "../shared/obsidian-vault-types";
+import type {
   AgentTeam,
   AgentTeamItem,
   AgentTeamMember,
@@ -2067,6 +2074,28 @@ contextBridge.exposeInMainWorld("electronAPI", {
     ipcRenderer.invoke(IPC_CHANNELS.DIALOG_SELECT_FOLDER, defaultPath),
   selectFiles: (defaultPath?: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.DIALOG_SELECT_FILES, defaultPath),
+  listObsidianVaults: (workspaceId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.OBSIDIAN_VAULT_LIST, workspaceId) as Promise<ObsidianVaultConfig[]>,
+  addObsidianVault: (data: {
+    workspaceId: string;
+    name: string;
+    rootPath: string;
+    makeDefault?: boolean;
+  }) => ipcRenderer.invoke(IPC_CHANNELS.OBSIDIAN_VAULT_ADD, data) as Promise<ObsidianVaultConfig>,
+  updateObsidianVault: (data: {
+    vaultId: string;
+    patch: { name?: string; archiveDirectory?: string; isDefault?: boolean };
+  }) => ipcRenderer.invoke(IPC_CHANNELS.OBSIDIAN_VAULT_UPDATE, data) as Promise<ObsidianVaultConfig>,
+  removeObsidianVault: (vaultId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.OBSIDIAN_VAULT_REMOVE, vaultId) as Promise<void>,
+  getObsidianFileTree: (data: { vaultId: string; root?: string; maxDepth?: number }) =>
+    ipcRenderer.invoke(IPC_CHANNELS.OBSIDIAN_VAULT_FILE_TREE, data) as Promise<ObsidianFileTreeNode>,
+  createObsidianNote: (data: ObsidianCreateNoteInput) =>
+    ipcRenderer.invoke(IPC_CHANNELS.OBSIDIAN_VAULT_CREATE_NOTE, data),
+  moveObsidianNote: (data: ObsidianMoveNoteInput) =>
+    ipcRenderer.invoke(IPC_CHANNELS.OBSIDIAN_VAULT_MOVE_NOTE, data),
+  deleteObsidianNote: (data: ObsidianDeleteNoteInput) =>
+    ipcRenderer.invoke(IPC_CHANNELS.OBSIDIAN_VAULT_DELETE_NOTE, data),
 
   // File APIs
   openFile: (filePath: string, workspacePath?: string) =>
@@ -4966,6 +4995,26 @@ export interface ElectronAPI {
   selectFiles: (defaultPath?: string) => Promise<
     Array<{ path: string; name: string; size: number; mimeType?: string }>
   >;
+  listObsidianVaults: (workspaceId: string) => Promise<ObsidianVaultConfig[]>;
+  addObsidianVault: (data: {
+    workspaceId: string;
+    name: string;
+    rootPath: string;
+    makeDefault?: boolean;
+  }) => Promise<ObsidianVaultConfig>;
+  updateObsidianVault: (data: {
+    vaultId: string;
+    patch: { name?: string; archiveDirectory?: string; isDefault?: boolean };
+  }) => Promise<ObsidianVaultConfig>;
+  removeObsidianVault: (vaultId: string) => Promise<void>;
+  getObsidianFileTree: (data: {
+    vaultId: string;
+    root?: string;
+    maxDepth?: number;
+  }) => Promise<ObsidianFileTreeNode>;
+  createObsidianNote: (data: ObsidianCreateNoteInput) => Promise<unknown>;
+  moveObsidianNote: (data: ObsidianMoveNoteInput) => Promise<unknown>;
+  deleteObsidianNote: (data: ObsidianDeleteNoteInput) => Promise<unknown>;
   openFile: (filePath: string, workspacePath?: string) => Promise<string>;
   openFileWithApp: (
     filePath: string,
