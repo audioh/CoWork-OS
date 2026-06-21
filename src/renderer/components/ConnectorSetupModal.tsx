@@ -787,6 +787,8 @@ export function ConnectorSetupModal({
                   <p className="settings-hint">
                     {ms365DeviceCode.message ? `${ms365DeviceCode.message} ` : ""}
                     Open the verification URL, enter this code, and complete Microsoft sign-in.
+                    Only enter this code if you started this setup, and never share device codes with
+                    anyone.
                     This code expires at {new Date(ms365DeviceCode.expiresAt).toLocaleTimeString()}.
                     {ms365Polling && ms365DeviceCode.interval
                       ? ` CoWork checks completion about every ${ms365DeviceCode.interval} seconds.`

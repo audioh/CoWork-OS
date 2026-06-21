@@ -70,6 +70,22 @@ The built-in company configuration is restricted to the company tenant. Use a co
 
 Tokens are cached by the server using the OS credential store when available, with file storage as a fallback. To sign in again, run the `login` tool again. To clear local credentials, use the server's logout flow.
 
+### In-app device-code setup (no-browser alternative)
+
+The connector setup screen (**Settings > Connectors**) offers two ways to authenticate Microsoft 365:
+
+- **Default sign-in** (the default in-app path): an interactive sign-in that opens Microsoft in a browser. Use this whenever a browser is available.
+- **Device code**: a no-browser alternative. Choose **Device code** when the default sign-in cannot launch a browser — for example on headless, remote, locked-down, or otherwise browser-constrained machines. If the default sign-in fails, CoWork also shows a **Use device-code setup** shortcut.
+
+With device-code setup, CoWork displays only a Microsoft **verification URL** and a short **user code**; token material is never shown in the app. To complete it:
+
+1. Select **Device code**, confirm the client ID and tenant, then choose **Get device code**.
+2. On any device that has a browser, open the displayed verification URL.
+3. Enter the displayed user code, then finish Microsoft sign-in and consent.
+4. CoWork polls Microsoft and stores credentials automatically once you approve. The displayed code **expires** after a few minutes; if it lapses, start setup again to get a new code.
+
+**Security:** Only enter a device code that you started yourself in CoWork, and never share a device code with anyone. A code combined with the verification URL can grant access to your account. If you receive a code you did not request, do not enter it.
+
 ## Available Tools
 
 The package exposes Microsoft Graph-backed tools across these areas:
