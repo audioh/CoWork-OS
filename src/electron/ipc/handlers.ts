@@ -11304,14 +11304,19 @@ function setupMCPHandlers(): void {
   );
 
   // MCP Connector OAuth (Salesforce/Jira)
-  ipcMain.handle(IPC_CHANNELS.MCP_CONNECTOR_OAUTH_START, async (_, payload) => {
+  ipcMain.handle(IPC_CHANNELS.MCP_CONNECTOR_OAUTH_START, async (event, payload) => {
     checkRateLimit(IPC_CHANNELS.MCP_CONNECTOR_OAUTH_START);
     const validated = validateInput(
       MCPConnectorOAuthSchema,
       payload,
       "connector oauth",
     );
-    return startConnectorOAuth(validated);
+    return startConnectorOAuth({
+      ...validated,
+      onPrompt: (prompt) => {
+        event.sender.send(IPC_CHANNELS.MCP_CONNECTOR_OAUTH_DEVICE_CODE, prompt);
+      },
+    });
   });
 
   // MCP Host handlers

@@ -24,6 +24,13 @@ export interface MicrosoftEmailOAuthResult {
   scopes?: string[];
 }
 
+export interface MicrosoftEmailDeviceCodePrompt {
+  userCode: string;
+  verificationUri: string;
+  message?: string;
+  expiresIn?: number;
+}
+
 export interface MicrosoftEmailRefreshRequest {
   clientId: string;
   clientSecret?: string;
@@ -140,6 +147,14 @@ function buildAuthorizeUrl(tenant: string): string {
 
 function buildTokenUrl(tenant: string): string {
   return `https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`;
+}
+
+function buildDeviceCodeUrl(tenant: string): string {
+  return `https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/devicecode`;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 interface MicrosoftEmailAuthorizeUrlOptions {
@@ -342,6 +357,115 @@ export async function startMicrosoftEmailOAuth(
   }
 
   return exchangeCodeForTokens(params, tenant);
+}
+
+export async function startMicrosoftEmailDeviceCodeOAuth(
+  request: MicrosoftEmailOAuthRequest,
+  onPrompt: (prompt: MicrosoftEmailDeviceCodePrompt) => void | Promise<void>,
+): Promise<MicrosoftEmailOAuthResult> {
+  if (!request.clientId) {
+    throw new Error("Microsoft email OAuth requires a client ID");
+  }
+
+  const tenant = resolveTenant(request.tenant);
+  const scopes =
+    request.scopes && request.scopes.length > 0
+      ? normalizeMicrosoftEmailRequestScopes(request.scopes)
+      : getMicrosoftEmailRequestScopes();
+
+  const deviceParams = new URLSearchParams({
+    client_id: request.clientId,
+    scope: scopes.join(" "),
+  });
+
+  const deviceResponse = await fetch(buildDeviceCodeUrl(tenant), {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: deviceParams.toString(),
+  });
+  const deviceText = typeof deviceResponse.text === "function" ? await deviceResponse.text() : "";
+  const deviceData = deviceText ? parseJsonSafe(deviceText) : undefined;
+
+  if (!deviceResponse.ok) {
+    const rawMessage =
+      deviceData?.error_description || deviceData?.error || deviceResponse.statusText || "OAuth failed";
+    throw new Error(`Microsoft email OAuth failed: ${mapMicrosoftAuthError(String(rawMessage))}`);
+  }
+
+  const deviceCode = deviceData?.device_code as string | undefined;
+  const userCode = deviceData?.user_code as string | undefined;
+  const verificationUri = (deviceData?.verification_uri || deviceData?.verification_url) as string | undefined;
+  if (!deviceCode || !userCode || !verificationUri) {
+    throw new Error("Microsoft email OAuth did not return a device code prompt");
+  }
+
+  const expiresIn = typeof deviceData?.expires_in === "number" ? deviceData.expires_in : undefined;
+  let intervalSeconds = typeof deviceData?.interval === "number" && deviceData.interval > 0
+    ? deviceData.interval
+    : 5;
+  const expiresAt = Date.now() + (expiresIn ?? 900) * 1000;
+
+  await onPrompt({
+    userCode,
+    verificationUri,
+    message: deviceData?.message as string | undefined,
+    expiresIn,
+  });
+
+  while (Date.now() < expiresAt) {
+    await delay(intervalSeconds * 1000);
+
+    const tokenParams = new URLSearchParams({
+      client_id: request.clientId,
+      grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+      device_code: deviceCode,
+    });
+    if (request.clientSecret) {
+      tokenParams.set("client_secret", request.clientSecret);
+    }
+
+    const response = await fetch(buildTokenUrl(tenant), {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: tokenParams.toString(),
+    });
+    const rawText = typeof response.text === "function" ? await response.text() : "";
+    const data = rawText ? parseJsonSafe(rawText) : undefined;
+
+    if (response.ok) {
+      const accessToken = data?.access_token as string | undefined;
+      if (!accessToken) {
+        throw new Error("Microsoft email OAuth did not return an access_token");
+      }
+      return {
+        accessToken,
+        refreshToken: data?.refresh_token as string | undefined,
+        expiresIn: typeof data?.expires_in === "number" ? data.expires_in : undefined,
+        tokenType: data?.token_type as string | undefined,
+        scopes: parseScopeList(data?.scope),
+      };
+    }
+
+    const error = String(data?.error || "");
+    if (error === "authorization_pending") {
+      continue;
+    }
+    if (error === "slow_down") {
+      intervalSeconds += 5;
+      continue;
+    }
+    if (error === "expired_token") {
+      throw new Error("Microsoft email OAuth failed: Device code expired. Please try again.");
+    }
+    if (error === "authorization_declined") {
+      throw new Error("Microsoft email OAuth failed: Device code authorization was declined.");
+    }
+
+    const rawMessage = data?.error_description || data?.error || response.statusText || "OAuth failed";
+    throw new Error(`Microsoft email OAuth failed: ${mapMicrosoftAuthError(String(rawMessage))}`);
+  }
+
+  throw new Error("Microsoft email OAuth failed: Device code expired. Please try again.");
 }
 
 export async function refreshMicrosoftEmailAccessToken(
