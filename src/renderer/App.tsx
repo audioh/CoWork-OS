@@ -192,6 +192,11 @@ const DevicesPanel = lazy(() =>
 const IdeasPanel = lazy(() =>
   import("./components/IdeasPanel").then((module) => ({ default: module.IdeasPanel })),
 );
+const KnowledgeBasePanel = lazy(() =>
+  import("./components/knowledge-base/KnowledgeBasePanel").then((module) => ({
+    default: module.KnowledgeBasePanel,
+  })),
+);
 const InboxAgentPanel = lazy(() =>
   import("./components/InboxAgentPanel").then((module) => ({ default: module.InboxAgentPanel })),
 );
@@ -614,6 +619,7 @@ type AppView =
   | "devices"
   | "health"
   | "ideas"
+  | "knowledgeBase"
   | "inboxAgent"
   | "agents"
   | "everydayAgent"
@@ -5750,6 +5756,7 @@ export function App() {
         currentView === "devices" ||
         currentView === "health" ||
         currentView === "ideas" ||
+        currentView === "knowledgeBase" ||
         currentView === "inboxAgent" ||
         currentView === "agents" ||
         currentView === "everydayAgent" ||
@@ -5765,6 +5772,7 @@ export function App() {
                 selectedTaskId={selectedTaskId}
                 isHomeActive={currentView === "home"}
                 isIdeasActive={currentView === "ideas"}
+                isKnowledgeBaseActive={currentView === "knowledgeBase"}
                 isInboxAgentActive={currentView === "inboxAgent"}
                 isAgentsActive={currentView === "agents"}
                 isEverydayAgentActive={currentView === "everydayAgent"}
@@ -5777,6 +5785,7 @@ export function App() {
                 onSelectTask={handleSelectTaskFromShell}
                 onOpenHome={() => setCurrentView("home")}
                 onOpenIdeas={() => setCurrentView("ideas")}
+                onOpenKnowledgeBase={() => setCurrentView("knowledgeBase")}
                 onOpenInboxAgent={() => setCurrentView("inboxAgent")}
                 onOpenAgents={() => setCurrentView("agents")}
                 onOpenEverydayAgent={() => setCurrentView("everydayAgent")}
@@ -5930,6 +5939,10 @@ export function App() {
                 />
               ) : currentView === "ideas" ? (
                 <IdeasPanel onCreateTaskFromPrompt={handleCreateTaskFromIdea} />
+              ) : currentView === "knowledgeBase" ? (
+                <main className="main-content">
+                  <KnowledgeBasePanel />
+                </main>
               ) : currentView === "inboxAgent" ? (
                 <InboxAgentPanel
                   externalAskRequest={inboxAgentAskRequest}

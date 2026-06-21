@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, useDeferredValue, memo } from "react";
-import { ChevronDown, ChevronRight, SlidersHorizontal, EyeOff, AppWindow, Bell, HardDrive, Rows3, Search, Server, Workflow, HeartPulse, Lightbulb, Inbox, Users, UsersRound, ListFilter, EllipsisVertical, Shapes, Plus, Sparkles, Repeat2 } from "lucide-react";
+import { ChevronDown, ChevronRight, SlidersHorizontal, EyeOff, AppWindow, Bell, HardDrive, Rows3, Search, Server, Workflow, HeartPulse, Lightbulb, Inbox, Users, UsersRound, ListFilter, EllipsisVertical, Shapes, Plus, Sparkles, Repeat2, BookOpen } from "lucide-react";
 import { resolveTwinIcon } from "../utils/twin-icons";
 import { stripAllEmojis } from "../utils/emoji-replacer";
 import { Task, Workspace, UiDensity, InfraStatus, UpdateInfo } from "../../shared/types";
@@ -48,6 +48,7 @@ interface SidebarProps {
   selectedTaskId: string | null;
   isHomeActive?: boolean;
   isIdeasActive?: boolean;
+  isKnowledgeBaseActive?: boolean;
   isInboxAgentActive?: boolean;
   isAgentsActive?: boolean;
   isEverydayAgentActive?: boolean;
@@ -59,6 +60,7 @@ interface SidebarProps {
   onSelectTask: (id: string | null) => void;
   onOpenHome?: () => void;
   onOpenIdeas?: () => void;
+  onOpenKnowledgeBase?: () => void;
   onOpenInboxAgent?: () => void;
   onOpenAgents?: () => void;
   onOpenEverydayAgent?: () => void;
@@ -565,6 +567,7 @@ function areSidebarPropsEqual(prev: SidebarProps, next: SidebarProps): boolean {
     prev.selectedTaskId === next.selectedTaskId &&
     prev.isHomeActive === next.isHomeActive &&
     prev.isIdeasActive === next.isIdeasActive &&
+    prev.isKnowledgeBaseActive === next.isKnowledgeBaseActive &&
     prev.isInboxAgentActive === next.isInboxAgentActive &&
     prev.isAgentsActive === next.isAgentsActive &&
     prev.isEverydayAgentActive === next.isEverydayAgentActive &&
@@ -591,6 +594,7 @@ function SidebarComponent({
   selectedTaskId,
   isHomeActive = false,
   isIdeasActive = false,
+  isKnowledgeBaseActive = false,
   isInboxAgentActive = false,
   isAgentsActive = false,
   isEverydayAgentActive = false,
@@ -601,6 +605,7 @@ function SidebarComponent({
   onSelectTask,
   onOpenHome,
   onOpenIdeas,
+  onOpenKnowledgeBase,
   onOpenInboxAgent,
   onOpenAgents,
   onOpenEverydayAgent,
@@ -655,7 +660,7 @@ function SidebarComponent({
     [deferredSessionSearch],
   );
   const hasSessionSearch = normalizedSessionSearch.length > 0;
-  const isMoreActive = isMissionControlActive || isHealthActive || isIdeasActive;
+  const isMoreActive = isMissionControlActive || isHealthActive;
   const isMoreExpanded = isMoreActive || !moreCollapsed;
 
   useEffect(() => {
@@ -1876,6 +1881,42 @@ function SidebarComponent({
 
           <button
             type="button"
+            className={`new-task-btn cli-new-task-btn cli-action-btn sidebar-ideas-btn sidebar-nav-item ${isIdeasActive ? "active" : ""}`}
+            onClick={onOpenIdeas}
+            aria-pressed={isIdeasActive}
+            title="Ideas"
+          >
+            <span className="cli-btn-text">
+              <span className="terminal-only">ideas</span>
+              <span className="modern-only cli-new-task-modern-label">
+                <span className="sidebar-home-btn-icon" aria-hidden="true" style={{ display: 'flex' }}>
+                  <Lightbulb size={16} strokeWidth={2} style={{ display: 'block' }} />
+                </span>
+                <span>Ideas</span>
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`new-task-btn cli-new-task-btn cli-action-btn sidebar-home-btn sidebar-nav-item ${isKnowledgeBaseActive ? "active" : ""}`}
+            onClick={onOpenKnowledgeBase}
+            aria-pressed={isKnowledgeBaseActive}
+            title="Knowledge Base"
+          >
+            <span className="cli-btn-text">
+              <span className="terminal-only">knowledge_base</span>
+              <span className="modern-only cli-new-task-modern-label">
+                <span className="sidebar-home-btn-icon" aria-hidden="true" style={{ display: "flex" }}>
+                  <BookOpen size={16} strokeWidth={2} style={{ display: "block" }} />
+                </span>
+                <span>Knowledge Base</span>
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
             className={`new-task-btn cli-new-task-btn cli-action-btn sidebar-home-btn sidebar-nav-item ${isAgentsActive ? "active" : ""}`}
             onClick={onOpenAgents}
             aria-pressed={isAgentsActive}
@@ -2024,23 +2065,6 @@ function SidebarComponent({
                 </span>
               </button>
 
-              <button
-                type="button"
-                className={`new-task-btn cli-new-task-btn cli-action-btn sidebar-ideas-btn sidebar-nav-item ${isIdeasActive ? "active" : ""}`}
-                onClick={onOpenIdeas}
-                aria-pressed={isIdeasActive}
-                title="Ideas"
-              >
-                <span className="cli-btn-text">
-                  <span className="terminal-only">ideas</span>
-                  <span className="modern-only cli-new-task-modern-label">
-                    <span className="sidebar-home-btn-icon" aria-hidden="true" style={{ display: 'flex' }}>
-                      <Lightbulb size={16} strokeWidth={2} style={{ display: 'block' }} />
-                    </span>
-                    <span>Ideas</span>
-                  </span>
-                </span>
-              </button>
             </div>
           )}
 
