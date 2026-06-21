@@ -129,6 +129,7 @@ export function ConnectorSetupModal({
     reused?: boolean;
   } | null>(null);
   const [ms365Polling, setMs365Polling] = useState(false);
+  const ms365DeviceCodeActiveRef = useRef(false);
 
   const isSalesforce = provider === "salesforce";
   const isJira = provider === "jira";
@@ -156,8 +157,24 @@ export function ConnectorSetupModal({
   };
 
   useEffect(() => {
-    return () => clearMs365PollTimer();
+    return () => {
+      clearMs365PollTimer();
+      if (ms365DeviceCodeActiveRef.current) {
+        ms365DeviceCodeActiveRef.current = false;
+        void window.electronAPI.cancelMs365DeviceCodeAuth({ serverId }).catch(() => {});
+      }
+    };
   }, []);
+
+  const closeModal = () => {
+    if (ms365DeviceCodeActiveRef.current) {
+      ms365DeviceCodeActiveRef.current = false;
+      clearMs365PollTimer();
+      setMs365Polling(false);
+      void window.electronAPI.cancelMs365DeviceCodeAuth({ serverId }).catch(() => {});
+    }
+    onClose();
+  };
 
   const sanitizeEnv = (env: Record<string, string | undefined>): Record<string, string> => {
     const merged: Record<string, string> = { ...initialEnv };
@@ -351,6 +368,7 @@ export function ConnectorSetupModal({
     setOauthBusy(true);
     setOauthError(null);
     clearMs365PollTimer();
+    ms365DeviceCodeActiveRef.current = false;
     setMs365Polling(false);
     setMs365DeviceCode(null);
     try {
@@ -376,10 +394,10 @@ export function ConnectorSetupModal({
         message: result.message,
         reused: result.reused,
       });
+      ms365DeviceCodeActiveRef.current = true;
       setMs365Polling(true);
       ms365PollIntervalRef.current = result.interval || 5;
       scheduleMicrosoft365DeviceCodePoll(result.interval || 5);
-      onSaved();
     } catch (error: Any) {
       setOauthError(error.message || "Microsoft 365 device-code setup failed");
     } finally {
@@ -399,6 +417,7 @@ export function ConnectorSetupModal({
       const result = await window.electronAPI.pollMs365DeviceCodeAuth({ serverId });
       if (result.status === "authenticated") {
         clearMs365PollTimer();
+        ms365DeviceCodeActiveRef.current = false;
         setMs365Polling(false);
         setMs365DeviceCode((current) =>
           current
@@ -439,6 +458,7 @@ export function ConnectorSetupModal({
       }
 
       clearMs365PollTimer();
+      ms365DeviceCodeActiveRef.current = false;
       setMs365Polling(false);
       setMs365DeviceCode((current) =>
         current
@@ -452,6 +472,7 @@ export function ConnectorSetupModal({
       );
     } catch (error: Any) {
       clearMs365PollTimer();
+      ms365DeviceCodeActiveRef.current = false;
       setMs365Polling(false);
       setOauthError(error.message || "Microsoft 365 device-code polling failed");
     }
@@ -459,11 +480,19 @@ export function ConnectorSetupModal({
 
   const handleMicrosoft365DeviceCodeCancel = async () => {
     clearMs365PollTimer();
+    ms365DeviceCodeActiveRef.current = false;
     setMs365Polling(false);
     try {
       const result = await window.electronAPI.cancelMs365DeviceCodeAuth({ serverId });
-      setOauthError(result.message || "Microsoft 365 device-code setup was cancelled.");
-      setMs365DeviceCode(null);
+      setMs365DeviceCode((current) =>
+        current
+          ? {
+              ...current,
+              status: "cancelled",
+              message: result.message || "Microsoft 365 device-code setup was cancelled.",
+            }
+          : current,
+      );
     } catch (error: Any) {
       setOauthError(error.message || "Failed to cancel Microsoft 365 device-code setup");
     }
@@ -532,13 +561,13 @@ export function ConnectorSetupModal({
   };
 
   return (
-    <div className="mcp-modal-overlay" onClick={onClose}>
+    <div className="mcp-modal-overlay" onClick={closeModal}>
       <div className="mcp-modal connector-setup-modal" onClick={(e) => e.stopPropagation()}>
         <div className="mcp-modal-header">
           <div className="registry-details-title">
             <h3>{serverName} Setup</h3>
           </div>
-          <button className="mcp-modal-close" onClick={onClose}>
+          <button className="mcp-modal-close" onClick={closeModal}>
             <svg
               width="20"
               height="20"
