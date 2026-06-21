@@ -7,6 +7,7 @@ import {
   GOOGLE_WORKSPACE_DEFAULT_SCOPES,
   mergeGoogleWorkspaceScopes,
 } from "../../../shared/google-workspace";
+import { getMicrosoftEmailRequestScopes } from "../../../shared/microsoft-email";
 import { startMicrosoftEmailOAuth } from "../../utils/microsoft-email-oauth";
 
 function sanitizeOAuthError(text: string): string {
@@ -126,7 +127,9 @@ async function startMicrosoftEmailConnectorOAuth(
     clientId: request.clientId,
     clientSecret: request.clientSecret,
     tenant: request.tenant,
-    scopes: request.scopes,
+    scopes: request.scopes && request.scopes.length > 0
+      ? request.scopes
+      : getMicrosoftEmailRequestScopes(),
     loginHint: request.loginHint,
     prompt: request.prompt,
   });

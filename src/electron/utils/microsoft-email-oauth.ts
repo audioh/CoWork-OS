@@ -3,8 +3,8 @@ import { createHash, randomBytes } from "crypto";
 import { URL } from "url";
 import {
   MICROSOFT_EMAIL_DEFAULT_TENANT,
-  MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES,
-  normalizeMicrosoftEmailReadScopes,
+  getMicrosoftEmailRequestScopes,
+  normalizeMicrosoftEmailRequestScopes,
 } from "../../shared/microsoft-email";
 
 export interface MicrosoftEmailOAuthRequest {
@@ -30,6 +30,7 @@ export interface MicrosoftEmailRefreshRequest {
   refreshToken: string;
   tenant?: string;
   scopes?: string[];
+  sendingEnabled?: boolean;
 }
 
 const DEFAULT_TIMEOUT_MS = 2 * 60 * 1000;
@@ -90,6 +91,47 @@ function parseScopeList(scope?: string): string[] | undefined {
 function resolveTenant(tenant?: string): string {
   const trimmed = tenant?.trim();
   return trimmed || MICROSOFT_EMAIL_DEFAULT_TENANT;
+}
+
+/**
+ * Map a Microsoft OAuth / Graph error to a concise, user-facing message.
+ *
+ * Recognises:
+ *  - AADSTS65001  → consent / admin-consent required
+ *  - AADSTS50020 / AADSTS90072 → wrong tenant
+ *  - invalid_grant → refresh token expired or revoked
+ *  - Graph HTTP 401 → access token expired (trigger re-auth)
+ *  - Graph HTTP 403 with Mail.Send → missing send permission
+ *  - Graph HTTP 403 (other) → missing Mail.ReadWrite permission
+ *
+ * The raw error string is never surfaced verbatim so tokens embedded in
+ * error_description values cannot be leaked.
+ */
+export function mapMicrosoftAuthError(
+  raw: string,
+  graphStatus?: number,
+): string {
+  if (graphStatus === 401) {
+    return "Outlook access token expired – please reconnect your Outlook email channel.";
+  }
+  if (graphStatus === 403) {
+    if (/mail\.send/i.test(raw)) {
+      return "Missing Mail.Send permission – please reconnect and grant the Mail.Send scope.";
+    }
+    return "Missing Mail.ReadWrite permission – please reconnect and grant Mail.ReadWrite access.";
+  }
+
+  if (/AADSTS65001/i.test(raw) || /consent_required/i.test(raw) || /admin_consent_required/i.test(raw)) {
+    return "Microsoft requires additional consent – please reconnect and grant the requested permissions.";
+  }
+  if (/AADSTS50020/i.test(raw) || /AADSTS90072/i.test(raw)) {
+    return "Wrong Microsoft tenant – please reconnect with an account from the correct organisation.";
+  }
+  if (/invalid_grant/i.test(raw) || /AADSTSB2C_90002/i.test(raw)) {
+    return "Microsoft refresh token has expired or been revoked – please reconnect your Outlook email channel.";
+  }
+
+  return raw;
 }
 
 function buildAuthorizeUrl(tenant: string): string {
@@ -237,8 +279,9 @@ async function exchangeCodeForTokens(params: URLSearchParams, tenant: string): P
   const data = rawText ? parseJsonSafe(rawText) : undefined;
 
   if (!response.ok) {
-    const message =
+    const rawMessage =
       data?.error_description || data?.error || response.statusText || "OAuth failed";
+    const message = mapMicrosoftAuthError(String(rawMessage));
     throw new Error(`Microsoft email OAuth failed: ${message}`);
   }
 
@@ -266,8 +309,8 @@ export async function startMicrosoftEmailOAuth(
   const tenant = resolveTenant(request.tenant);
   const scopes =
     request.scopes && request.scopes.length > 0
-      ? normalizeMicrosoftEmailReadScopes(request.scopes)
-      : [...MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES];
+      ? normalizeMicrosoftEmailRequestScopes(request.scopes)
+      : getMicrosoftEmailRequestScopes();
 
   const { redirectUri, waitForCode, state } = await startOAuthCallbackServer();
   const codeVerifier = createCodeVerifier();
@@ -318,7 +361,10 @@ export async function refreshMicrosoftEmailAccessToken(
     refresh_token: request.refreshToken,
   });
   if (request.scopes && request.scopes.length > 0) {
-    params.set("scope", request.scopes.join(" "));
+    params.set(
+      "scope",
+      normalizeMicrosoftEmailRequestScopes(request.scopes, Boolean(request.sendingEnabled)).join(" "),
+    );
   }
 
   if (request.clientSecret) {

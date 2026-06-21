@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  MICROSOFT_EMAIL_GRAPH_SEND_SCOPES,
   MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES,
+  getMicrosoftEmailRequestScopes,
+  normalizeMicrosoftEmailRequestScopes,
   normalizeMicrosoftEmailReadScopes,
 } from "../../../shared/microsoft-email";
-import { buildMicrosoftEmailAuthorizeUrl } from "../microsoft-email-oauth";
+import { buildMicrosoftEmailAuthorizeUrl, mapMicrosoftAuthError } from "../microsoft-email-oauth";
 
 describe("buildMicrosoftEmailAuthorizeUrl", () => {
   it("uses a single supported prompt value for Microsoft auth", () => {
@@ -56,6 +59,103 @@ describe("buildMicrosoftEmailAuthorizeUrl", () => {
 
     expect(authUrl.searchParams.get("prompt")).toBe("consent");
   });
+
+  it("uses the shared selector output for Mail.Send authorization when enabled", () => {
+    const authUrl = buildMicrosoftEmailAuthorizeUrl({
+      tenant: "consumers",
+      clientId: "client-id",
+      redirectUri: "http://localhost:18767",
+      scopes: getMicrosoftEmailRequestScopes(true),
+      state: "state-123",
+      codeChallenge: "challenge-123",
+    });
+
+    expect(authUrl.searchParams.get("scope")).toBe(MICROSOFT_EMAIL_GRAPH_SEND_SCOPES.join(" "));
+    expect(authUrl.searchParams.get("scope")).toContain("https://graph.microsoft.com/Mail.Send");
+  });
+});
+
+describe("mapMicrosoftAuthError", () => {
+  it("maps AADSTS65001 (consent required) to friendly message", () => {
+    const msg = mapMicrosoftAuthError(
+      "AADSTS65001: The user or administrator has not consented to use the application",
+    );
+    expect(msg).toContain("consent");
+    expect(msg).toContain("reconnect");
+    expect(msg).not.toContain("AADSTS65001");
+  });
+
+  it("maps consent_required error to friendly message", () => {
+    const msg = mapMicrosoftAuthError("consent_required");
+    expect(msg).toContain("consent");
+  });
+
+  it("maps admin_consent_required error to friendly message", () => {
+    const msg = mapMicrosoftAuthError("admin_consent_required");
+    expect(msg).toContain("consent");
+  });
+
+  it("maps AADSTS50020 (wrong tenant) to friendly message", () => {
+    const msg = mapMicrosoftAuthError(
+      "AADSTS50020: User account from identity provider does not exist in tenant",
+    );
+    expect(msg).toContain("tenant");
+    expect(msg).toContain("reconnect");
+    expect(msg).not.toContain("AADSTS50020");
+  });
+
+  it("maps AADSTS90072 (wrong tenant) to friendly message", () => {
+    const msg = mapMicrosoftAuthError(
+      "AADSTS90072: User account is from an external tenant",
+    );
+    expect(msg).toContain("tenant");
+    expect(msg).not.toContain("AADSTS90072");
+  });
+
+  it("maps invalid_grant (expired refresh token) to friendly message", () => {
+    const msg = mapMicrosoftAuthError(
+      "invalid_grant: AADSTS70008 - Refresh token has expired",
+    );
+    expect(msg).toContain("expired");
+    expect(msg).toContain("reconnect");
+    expect(msg).not.toContain("invalid_grant");
+  });
+
+  it("maps Graph 401 to token-expired message", () => {
+    const msg = mapMicrosoftAuthError("Unauthorized", 401);
+    expect(msg).toContain("expired");
+    expect(msg).toContain("reconnect");
+  });
+
+  it("maps Graph 403 (missing Mail.ReadWrite) to permission message", () => {
+    const msg = mapMicrosoftAuthError("Access is denied. Check credentials and try again.", 403);
+    expect(msg).toContain("Mail.ReadWrite");
+    expect(msg).toContain("reconnect");
+  });
+
+  it("maps Graph 403 with Mail.Send reference to send-permission message", () => {
+    const msg = mapMicrosoftAuthError(
+      "Insufficient privileges to complete the operation (Mail.Send)",
+      403,
+    );
+    expect(msg).toContain("Mail.Send");
+    expect(msg).toContain("reconnect");
+  });
+
+  it("does not leak raw token values embedded in error descriptions", () => {
+    const rawWithToken =
+      "AADSTS65001: Token=eyJhbGciOiJSUzI1NiJ9.secret-payload.sig – consent required";
+    const msg = mapMicrosoftAuthError(rawWithToken);
+    // The mapped message must not include the raw AADSTS code or embedded token data
+    expect(msg).not.toContain("AADSTS65001");
+    expect(msg).not.toContain("eyJhbGciOiJSUzI1NiJ9");
+    expect(msg).toContain("consent");
+  });
+
+  it("returns raw message unchanged when no known pattern matches", () => {
+    const raw = "Some unexpected network error";
+    expect(mapMicrosoftAuthError(raw)).toBe(raw);
+  });
 });
 
 describe("normalizeMicrosoftEmailReadScopes", () => {
@@ -79,5 +179,23 @@ describe("normalizeMicrosoftEmailReadScopes", () => {
         "offline_access",
       ]),
     ).toEqual(MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES);
+  });
+});
+
+describe("normalizeMicrosoftEmailRequestScopes", () => {
+  it("strips Mail.Send from OAuth requests while the flag is off", () => {
+    expect(
+      normalizeMicrosoftEmailRequestScopes([
+        "https://graph.microsoft.com/Mail.ReadWrite",
+        "https://graph.microsoft.com/Mail.Send",
+        "offline_access",
+      ]),
+    ).toEqual(MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES);
+  });
+
+  it("returns send scopes when the flag is on", () => {
+    expect(normalizeMicrosoftEmailRequestScopes(MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES, true)).toEqual(
+      MICROSOFT_EMAIL_GRAPH_SEND_SCOPES,
+    );
   });
 });

@@ -73,11 +73,14 @@ import { DEFAULT_QUIRKS, IPC_CHANNELS } from "../../shared/types";
 import { getUnsupportedManualEmailSetupMessage } from "../../shared/email-provider-support";
 import {
   MICROSOFT_EMAIL_DEFAULT_TENANT,
-  MICROSOFT_EMAIL_GRAPH_READWRITE_SCOPES,
-  normalizeMicrosoftEmailReadScopes,
+  getMicrosoftEmailRequestScopes,
+  normalizeMicrosoftEmailRequestScopes,
 } from "../../shared/microsoft-email";
 import { createLogger } from "../utils/logger";
-import { refreshMicrosoftEmailAccessToken } from "../utils/microsoft-email-oauth";
+import {
+  refreshMicrosoftEmailAccessToken,
+  mapMicrosoftAuthError,
+} from "../utils/microsoft-email-oauth";
 import {
   registerChannelLiveFetchProvider,
   unregisterChannelLiveFetchProvider,
@@ -2112,12 +2115,15 @@ export class ChannelGateway {
       );
     }
 
+    const requestedScopes = getMicrosoftEmailRequestScopes();
+    const sendingEnabled = requestedScopes.includes("https://graph.microsoft.com/Mail.Send");
     const refreshed = await refreshMicrosoftEmailAccessToken({
       clientId: oauthClientId,
       clientSecret: channel.config.oauthClientSecret as string | undefined,
       refreshToken,
       tenant: (channel.config.oauthTenant as string | undefined) || MICROSOFT_EMAIL_DEFAULT_TENANT,
-      scopes: [...MICROSOFT_EMAIL_GRAPH_READWRITE_SCOPES],
+      scopes: requestedScopes,
+      sendingEnabled,
     });
     await this.probeMicrosoftGraphReadAccess(refreshed.accessToken, options);
 
@@ -2128,12 +2134,11 @@ export class ChannelGateway {
         microsoftGraphTokenExpiresAt: refreshed.expiresIn
           ? Date.now() + refreshed.expiresIn * 1000
           : (channel.config.microsoftGraphTokenExpiresAt as number | undefined),
-        microsoftGraphTokenScopes: normalizeMicrosoftEmailReadScopes(
-          refreshed.scopes || MICROSOFT_EMAIL_GRAPH_READWRITE_SCOPES,
-        ),
+        microsoftGraphTokenScopes: normalizeMicrosoftEmailRequestScopes(refreshed.scopes || requestedScopes, sendingEnabled),
         refreshToken: refreshed.refreshToken || refreshToken,
-        scopes: normalizeMicrosoftEmailReadScopes(
+        scopes: normalizeMicrosoftEmailRequestScopes(
           refreshed.scopes || (channel.config.scopes as string[] | undefined),
+          sendingEnabled,
         ),
       },
     });
@@ -2167,14 +2172,15 @@ export class ChannelGateway {
     let graphMessage = response.statusText || "Microsoft Graph request failed";
     if (rawText) {
       try {
-        const data = JSON.parse(rawText) as { error?: { message?: string }; message?: string };
-        graphMessage = data.error?.message || data.message || graphMessage;
+        const data = JSON.parse(rawText) as { error?: { message?: string; code?: string }; message?: string };
+        graphMessage = data.error?.message || data.error?.code || data.message || graphMessage;
       } catch {
         graphMessage = rawText;
       }
     }
+    const friendlyMessage = mapMicrosoftAuthError(graphMessage, response.status);
     throw new Error(
-      `Outlook sync test failed (${response.status}): ${graphMessage}. Reconnect with Microsoft Graph Mail.ReadWrite access.`,
+      `Outlook sync test failed (${response.status}): ${friendlyMessage}`,
     );
   }
 
@@ -2208,11 +2214,15 @@ export class ChannelGateway {
       throw new Error("Email OAuth refresh token is required");
     }
 
+    const requestedScopes = getMicrosoftEmailRequestScopes();
+    const sendingEnabled = requestedScopes.includes("https://graph.microsoft.com/Mail.Send");
     const refreshed = await refreshMicrosoftEmailAccessToken({
       clientId: oauthClientId,
       clientSecret: channel.config.oauthClientSecret as string | undefined,
       refreshToken,
       tenant: (channel.config.oauthTenant as string | undefined) || MICROSOFT_EMAIL_DEFAULT_TENANT,
+      scopes: requestedScopes,
+      sendingEnabled,
     });
 
     const nextConfig = {
@@ -2220,8 +2230,9 @@ export class ChannelGateway {
       accessToken: refreshed.accessToken,
       refreshToken: refreshed.refreshToken || refreshToken,
       tokenExpiresAt: refreshed.expiresIn ? Date.now() + refreshed.expiresIn * 1000 : tokenExpiresAt,
-      scopes: normalizeMicrosoftEmailReadScopes(
+      scopes: normalizeMicrosoftEmailRequestScopes(
         refreshed.scopes || (channel.config.scopes as string[] | undefined),
+        sendingEnabled,
       ),
     };
 

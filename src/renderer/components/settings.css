@@ -1958,6 +1958,22 @@
   border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
+.email-migration-banner {
+  margin-top: 16px;
+}
+
+.email-migration-banner p {
+  margin: 6px 0 12px;
+  color: var(--color-text-primary);
+}
+
+.email-migration-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
 /* OAuth Authentication Styles */
 .auth-status-card {
   display: flex;
