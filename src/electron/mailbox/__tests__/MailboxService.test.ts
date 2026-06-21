@@ -37,6 +37,35 @@ describeWithSqlite("MailboxService", () => {
 
   const now = Date.now();
 
+  const mockMailboxAskProvider = async () => {
+    const factoryModule = await import("../../agent/llm/provider-factory");
+    return vi.spyOn(factoryModule.LLMProviderFactory, "createProvider").mockReturnValue({
+      type: "openai",
+      createMessage: async (request: Any) => {
+        const system = String(request.system || "").toLowerCase();
+        const text = system.includes("classify mailbox threads")
+          ? JSON.stringify({
+              category: "updates",
+              needsReply: false,
+              priorityScore: 12,
+              urgencyScore: 4,
+              staleFollowup: false,
+              cleanupCandidate: false,
+              handled: true,
+              confidence: 0.94,
+              rationale: "Transactional notice with no reply requested.",
+              labels: ["transactional", "account"],
+            })
+          : "Found matching mailbox evidence.";
+        return {
+          content: [{ type: "text", text }],
+          stopReason: "end_turn",
+          usage: { inputTokens: 1, outputTokens: 1 },
+        };
+      },
+    } as never);
+  };
+
   beforeEach(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "cowork-mailbox-"));
     previousUserDataDir = process.env.COWORK_USER_DATA_DIR;
@@ -842,6 +871,7 @@ describeWithSqlite("MailboxService", () => {
     const senderDigest = await service.getMailboxSenderCleanupDigest({ limit: 5 });
     expect(senderDigest.senders.some((sender) => sender.email === "news@example.com")).toBe(true);
 
+    await mockMailboxAskProvider();
     const ask = await service.askMailbox({ query: "launch plan", includeAnswer: false });
     expect(ask.results.map((result) => result.thread.id)).toContain("gmail-thread:alpha");
     expect(ask.usedLlm).toBe(false);
@@ -1013,6 +1043,7 @@ describeWithSqlite("MailboxService", () => {
       now,
     );
 
+    await mockMailboxAskProvider();
     const ask = await service.askMailbox({
       query:
         "Please nudge anyone I have not heard back from after 24 hours and write polite follow-up drafts for the most important ones.",
@@ -2208,7 +2239,7 @@ describeWithSqlite("MailboxService", () => {
       expect(row.urgency_score).toBe(4);
       expect(row.classification_state).toBe("classified");
       expect(row.classification_model_key).toBe("gpt-4o-mini");
-      expect(row.classification_prompt_version).toBe("v1");
+      expect(row.classification_prompt_version).toBe("v3");
       expect(row.classification_confidence).toBeGreaterThan(0.9);
       expect(row.classification_fingerprint).toBeTruthy();
       expect(row.classification_json).toContain("transactional");
@@ -2523,7 +2554,7 @@ describeWithSqlite("MailboxService", () => {
 
       expect(row.classification_state).toBe("classified");
       expect(row.classification_model_key).toBe("gpt-4o-mini");
-      expect(row.classification_prompt_version).toBe("v1");
+      expect(row.classification_prompt_version).toBe("v3");
       expect(row.category).toBe("updates");
       expect(row.needs_reply).toBe(0);
     } finally {
@@ -2566,6 +2597,7 @@ describeWithSqlite("MailboxService", () => {
     });
 
     try {
+      await mockMailboxAskProvider();
       const result = await service.sync(25);
       expect(syncGmailSpy).toHaveBeenCalledWith(25);
       expect(syncImapSpy).toHaveBeenCalledWith(25);
