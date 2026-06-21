@@ -119,6 +119,10 @@ export function ConnectorSetupModal({
   // Microsoft 365 fields
   const [ms365ClientId, setMs365ClientId] = useState(initialEnv.MS365_MCP_CLIENT_ID || "");
   const [ms365TenantId, setMs365TenantId] = useState(initialEnv.MS365_MCP_TENANT_ID || "common");
+  const [ms365ClientSecret, setMs365ClientSecret] = useState(
+    initialEnv.MS365_MCP_CLIENT_SECRET || "",
+  );
+  const [ms365OrgMode, setMs365OrgMode] = useState(initialEnv.MS365_MCP_ORG_MODE === "true");
   const [ms365DeviceCode, setMs365DeviceCode] = useState<{
     status: Ms365DeviceCodeUiStatus;
     verificationUri: string;
@@ -207,6 +211,43 @@ export function ConnectorSetupModal({
       onClose();
     } catch (error: Any) {
       setOauthError(error.message || "Failed to save credentials");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const buildMs365Args = (): string[] => {
+    const args = ["-y", "@softeria/ms-365-mcp-server"];
+    if (ms365OrgMode) {
+      args.push("--org-mode");
+    }
+    return args;
+  };
+
+  const persistMs365Config = async () => {
+    const merged = sanitizeEnv({
+      MS365_MCP_CLIENT_ID: ms365ClientId,
+      MS365_MCP_TENANT_ID: ms365TenantId,
+      MS365_MCP_CLIENT_SECRET: ms365ClientSecret,
+      MS365_MCP_ORG_MODE: ms365OrgMode ? "true" : undefined,
+    });
+    await window.electronAPI.updateMCPServer(serverId, {
+      command: "npx",
+      args: buildMs365Args(),
+      env: merged,
+    });
+  };
+
+  const saveMs365AndClose = async () => {
+    setSaving(true);
+    setOauthError(null);
+    try {
+      await persistMs365Config();
+      await reconnectServer();
+      onSaved();
+      onClose();
+    } catch (error: Any) {
+      setOauthError(error.message || "Failed to save Microsoft 365 settings");
     } finally {
       setSaving(false);
     }
@@ -350,6 +391,7 @@ export function ConnectorSetupModal({
     setOauthError(null);
     setShowDeviceFallback(false);
     try {
+      await persistMs365Config();
       await reconnectServer();
       onSaved();
       onClose();
@@ -372,6 +414,7 @@ export function ConnectorSetupModal({
     setMs365Polling(false);
     setMs365DeviceCode(null);
     try {
+      await persistMs365Config();
       const result = await window.electronAPI.startMs365DeviceCodeAuth({
         serverId,
         clientId: ms365ClientId,
@@ -536,10 +579,7 @@ export function ConnectorSetupModal({
         GOOGLE_REFRESH_TOKEN: googleRefreshToken,
       });
     } else if (isMicrosoft365) {
-      await saveEnv({
-        MS365_MCP_CLIENT_ID: ms365ClientId,
-        MS365_MCP_TENANT_ID: ms365TenantId,
-      });
+      await saveMs365AndClose();
     }
   };
 
@@ -559,6 +599,39 @@ export function ConnectorSetupModal({
       JIRA_API_TOKEN: "",
     });
   };
+
+  const ms365AdvancedFields = (
+    <>
+      <div className="settings-field">
+        <label>Client Secret (optional)</label>
+        <input
+          className="settings-input"
+          type="password"
+          value={ms365ClientSecret}
+          onChange={(e) => setMs365ClientSecret(e.target.value)}
+          placeholder="Only for confidential-client deployments"
+        />
+        <p className="settings-hint">
+          Leave blank for the default device-code sign-in. Stored as a secure value and never
+          displayed back.
+        </p>
+      </div>
+      <div className="settings-field">
+        <label className="connector-checkbox-label">
+          <input
+            type="checkbox"
+            checked={ms365OrgMode}
+            onChange={(e) => setMs365OrgMode(e.target.checked)}
+          />
+          <span>Organization mode (Teams, SharePoint, shared mailboxes)</span>
+        </label>
+        <p className="settings-hint">
+          Adds --org-mode when the connector starts. Enable for work/school organization features;
+          tenant-admin consent may be required.
+        </p>
+      </div>
+    </>
+  );
 
   return (
     <div className="mcp-modal-overlay" onClick={closeModal}>
@@ -633,6 +706,7 @@ export function ConnectorSetupModal({
                   placeholder="common, consumers, or tenant ID"
                 />
               </div>
+              {ms365AdvancedFields}
               <div className="connector-setup-actions">
                 <button
                   className="button-primary"
@@ -676,6 +750,7 @@ export function ConnectorSetupModal({
                   placeholder="common, consumers, or tenant ID"
                 />
               </div>
+              {ms365AdvancedFields}
               <div className="connector-setup-actions">
                 <button
                   className="button-primary"
