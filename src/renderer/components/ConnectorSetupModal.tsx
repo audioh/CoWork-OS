@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export type ConnectorProvider =
   | "salesforce"
@@ -24,6 +24,21 @@ interface JiraResource {
   scopes?: string[];
 }
 
+type Ms365DeviceCodeUiStatus =
+  | "ready"
+  | "polling"
+  | "pending"
+  | "authenticated"
+  | "access_denied"
+  | "authorization_declined"
+  | "expired_token"
+  | "bad_verification_code"
+  | "network_timeout"
+  | "cancelled"
+  | "rate_limited"
+  | "server_not_found"
+  | "unknown";
+
 export function ConnectorSetupModal({
   provider,
   serverId,
@@ -37,6 +52,8 @@ export function ConnectorSetupModal({
   const [oauthBusy, setOauthBusy] = useState(false);
   const [oauthError, setOauthError] = useState<string | null>(null);
   const [showDeviceFallback, setShowDeviceFallback] = useState(false);
+  const ms365PollTimerRef = useRef<number | null>(null);
+  const ms365PollIntervalRef = useRef(5);
 
   // Salesforce fields
   const [sfClientId, setSfClientId] = useState(initialEnv.SALESFORCE_CLIENT_ID || "");
@@ -103,7 +120,7 @@ export function ConnectorSetupModal({
   const [ms365ClientId, setMs365ClientId] = useState(initialEnv.MS365_MCP_CLIENT_ID || "");
   const [ms365TenantId, setMs365TenantId] = useState(initialEnv.MS365_MCP_TENANT_ID || "common");
   const [ms365DeviceCode, setMs365DeviceCode] = useState<{
-    status: "ready" | "authenticated";
+    status: Ms365DeviceCodeUiStatus;
     verificationUri: string;
     userCode: string;
     expiresAt: number;
@@ -111,6 +128,7 @@ export function ConnectorSetupModal({
     message?: string;
     reused?: boolean;
   } | null>(null);
+  const [ms365Polling, setMs365Polling] = useState(false);
 
   const isSalesforce = provider === "salesforce";
   const isJira = provider === "jira";
@@ -129,6 +147,17 @@ export function ConnectorSetupModal({
       .split(/\s+/)
       .map((s) => s.trim())
       .filter(Boolean);
+
+  const clearMs365PollTimer = () => {
+    if (ms365PollTimerRef.current !== null) {
+      window.clearTimeout(ms365PollTimerRef.current);
+      ms365PollTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearMs365PollTimer();
+  }, []);
 
   const sanitizeEnv = (env: Record<string, string | undefined>): Record<string, string> => {
     const merged: Record<string, string> = { ...initialEnv };
@@ -321,6 +350,8 @@ export function ConnectorSetupModal({
   const handleMicrosoft365DeviceCode = async () => {
     setOauthBusy(true);
     setOauthError(null);
+    clearMs365PollTimer();
+    setMs365Polling(false);
     setMs365DeviceCode(null);
     try {
       const result = await window.electronAPI.startMs365DeviceCodeAuth({
@@ -337,7 +368,7 @@ export function ConnectorSetupModal({
         return;
       }
       setMs365DeviceCode({
-        status: result.status,
+        status: "polling",
         verificationUri: result.verificationUri,
         userCode: result.userCode,
         expiresAt: Date.now() + result.expiresIn * 1000,
@@ -345,11 +376,96 @@ export function ConnectorSetupModal({
         message: result.message,
         reused: result.reused,
       });
+      setMs365Polling(true);
+      ms365PollIntervalRef.current = result.interval || 5;
+      scheduleMicrosoft365DeviceCodePoll(result.interval || 5);
       onSaved();
     } catch (error: Any) {
       setOauthError(error.message || "Microsoft 365 device-code setup failed");
     } finally {
       setOauthBusy(false);
+    }
+  };
+
+  const scheduleMicrosoft365DeviceCodePoll = (delaySeconds: number) => {
+    clearMs365PollTimer();
+    ms365PollTimerRef.current = window.setTimeout(() => {
+      void pollMicrosoft365DeviceCode();
+    }, Math.max(1, delaySeconds) * 1000);
+  };
+
+  const pollMicrosoft365DeviceCode = async () => {
+    try {
+      const result = await window.electronAPI.pollMs365DeviceCodeAuth({ serverId });
+      if (result.status === "authenticated") {
+        clearMs365PollTimer();
+        setMs365Polling(false);
+        setMs365DeviceCode((current) =>
+          current
+            ? {
+                ...current,
+                status: "authenticated",
+                message: result.message || "Microsoft 365 credentials were stored.",
+                reused: result.reused,
+              }
+            : current,
+        );
+        await reconnectServer();
+        onSaved();
+        return;
+      }
+
+      if (
+        result.status === "pending" ||
+        result.status === "rate_limited" ||
+        result.status === "network_timeout"
+      ) {
+        const retryAfterSeconds = result.retryAfterSeconds || ms365PollIntervalRef.current;
+        ms365PollIntervalRef.current = retryAfterSeconds;
+        setMs365Polling(true);
+        setMs365DeviceCode((current) =>
+          current
+            ? {
+                ...current,
+                status: result.status,
+                message: result.message,
+                expiresAt: result.expiresAt || current.expiresAt,
+                interval: retryAfterSeconds,
+              }
+            : current,
+        );
+        scheduleMicrosoft365DeviceCodePoll(retryAfterSeconds);
+        return;
+      }
+
+      clearMs365PollTimer();
+      setMs365Polling(false);
+      setMs365DeviceCode((current) =>
+        current
+          ? {
+              ...current,
+              status: result.status,
+              message: result.message || "Microsoft 365 device-code setup stopped.",
+              expiresAt: result.expiresAt || current.expiresAt,
+            }
+          : current,
+      );
+    } catch (error: Any) {
+      clearMs365PollTimer();
+      setMs365Polling(false);
+      setOauthError(error.message || "Microsoft 365 device-code polling failed");
+    }
+  };
+
+  const handleMicrosoft365DeviceCodeCancel = async () => {
+    clearMs365PollTimer();
+    setMs365Polling(false);
+    try {
+      const result = await window.electronAPI.cancelMs365DeviceCodeAuth({ serverId });
+      setOauthError(result.message || "Microsoft 365 device-code setup was cancelled.");
+      setMs365DeviceCode(null);
+    } catch (error: Any) {
+      setOauthError(error.message || "Failed to cancel Microsoft 365 device-code setup");
     }
   };
 
@@ -556,14 +672,31 @@ export function ConnectorSetupModal({
                     <label>Device code</label>
                     <code>{ms365DeviceCode.userCode}</code>
                   </div>
+                  <div className="settings-field">
+                    <label>Status</label>
+                    <span>
+                      {ms365DeviceCode.status === "polling"
+                        ? "Waiting for Microsoft sign-in"
+                        : ms365DeviceCode.status.replace(/_/g, " ")}
+                    </span>
+                  </div>
                   <p className="settings-hint">
                     {ms365DeviceCode.message ? `${ms365DeviceCode.message} ` : ""}
                     Open the verification URL, enter this code, and complete Microsoft sign-in.
                     This code expires at {new Date(ms365DeviceCode.expiresAt).toLocaleTimeString()}.
-                    {ms365DeviceCode.interval
+                    {ms365Polling && ms365DeviceCode.interval
                       ? ` CoWork checks completion about every ${ms365DeviceCode.interval} seconds.`
                       : ""}
                   </p>
+                  <div className="connector-setup-actions">
+                    <button
+                      className="button-secondary"
+                      onClick={handleMicrosoft365DeviceCodeCancel}
+                      disabled={!ms365Polling}
+                    >
+                      {ms365Polling ? "Cancel device-code setup" : "Device-code setup stopped"}
+                    </button>
+                  </div>
                 </div>
               )}
             </>
