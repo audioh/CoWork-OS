@@ -3275,6 +3275,11 @@ export async function setupIpcHandlers(
   );
 
   ipcMain.handle(
+    IPC_CHANNELS.OBSIDIAN_VAULT_GET_NOTE,
+    async (_, data: { vaultId: string; path: string }) => obsidianVaultService.getNote(data),
+  );
+
+  ipcMain.handle(
     IPC_CHANNELS.OBSIDIAN_VAULT_CREATE_NOTE,
     async (_, data: ObsidianCreateNoteInput) => obsidianVaultService.createNote(data),
   );
