@@ -3,7 +3,11 @@ import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MICROSOFT_EMAIL_GRAPH_READWRITE_SCOPES } from "../../../shared/microsoft-email";
+import {
+  MICROSOFT_EMAIL_GRAPH_READWRITE_SCOPES,
+  MICROSOFT_EMAIL_GRAPH_SEND_SCOPES,
+  getMicrosoftEmailRequestScopes,
+} from "../../../shared/microsoft-email";
 
 type Any = any;
 
@@ -148,6 +152,7 @@ describeWithSqlite("MailboxService", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     manager?.close();
     if (previousUserDataDir === undefined) {
       delete process.env.COWORK_USER_DATA_DIR;
@@ -1678,6 +1683,55 @@ describeWithSqlite("MailboxService", () => {
     }
   });
 
+  it("refreshes Microsoft Graph send tokens with Mail.Send only when requested by the selector", async () => {
+    const sendScopes = getMicrosoftEmailRequestScopes(true);
+    const sendingEnabledSpy = vi.spyOn(service as Any, "isMicrosoftGraphEmailSendingEnabled").mockReturnValue(true);
+    const findByIdSpy = vi.spyOn((service as Any).channelRepo, "findById").mockReturnValue({
+      id: "email-channel",
+      type: "email",
+      enabled: true,
+      config: {
+        authMethod: "oauth",
+        oauthProvider: "microsoft",
+        oauthClientId: "client-id",
+        refreshToken: "refresh-token",
+        oauthTenant: "consumers",
+      },
+    } as never);
+    const updateSpy = vi.spyOn((service as Any).channelRepo, "update").mockReturnValue(undefined as never);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      text: async () =>
+        JSON.stringify({
+          access_token: "graph-token",
+          refresh_token: "next-refresh-token",
+          expires_in: 3600,
+          scope: sendScopes.join(" "),
+        }),
+    } as Response);
+
+    await expect((service as Any).getMicrosoftGraphAccessToken("email-channel", sendScopes)).resolves.toBe(
+      "graph-token",
+    );
+
+    const body = String(fetchSpy.mock.calls[0]?.[1]?.body || "");
+    const params = new URLSearchParams(body);
+    expect(params.get("scope")).toBe(sendScopes.join(" "));
+    expect(params.get("scope")).toContain("https://graph.microsoft.com/Mail.Send");
+    expect(updateSpy).toHaveBeenCalledWith(
+      "email-channel",
+      expect.objectContaining({
+        config: expect.objectContaining({
+          microsoftGraphTokenScopes: [...MICROSOFT_EMAIL_GRAPH_SEND_SCOPES],
+        }),
+      }),
+    );
+    fetchSpy.mockRestore();
+    updateSpy.mockRestore();
+    findByIdSpy.mockRestore();
+    sendingEnabledSpy.mockRestore();
+  });
+
   it("syncs Microsoft Graph mail with read/write scopes instead of send scope", async () => {
     db.prepare(
       `INSERT INTO mailbox_accounts
@@ -1769,6 +1823,92 @@ describeWithSqlite("MailboxService", () => {
     } finally {
       graphRequestSpy.mockRestore();
     }
+  });
+
+  it("does not send Microsoft Graph compose drafts while the send flag is off", async () => {
+    db.prepare(
+      `INSERT INTO mailbox_accounts
+        (id, provider, address, display_name, status, capabilities_json, sync_cursor, last_synced_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      "outlook-graph:sender@example.com",
+      "outlook_graph",
+      "sender@example.com",
+      "Sender",
+      "connected",
+      JSON.stringify(["sync"]),
+      null,
+      now,
+      now,
+      now,
+    );
+    const graphRequestSpy = vi.spyOn(service as Any, "microsoftGraphRequest").mockResolvedValue({} as never);
+
+    await expect(
+      (service as Any).sendComposeDraftThroughProvider({
+        id: "compose-disabled",
+        accountId: "outlook-graph:sender@example.com",
+        mode: "new",
+        subject: "Hello",
+        bodyText: "Plain body",
+        bodyHtml: undefined,
+        to: [{ email: "recipient@example.com", name: "Recipient" }],
+        cc: [],
+        bcc: [],
+        attachments: [],
+      }),
+    ).rejects.toThrow("Microsoft Graph email sending is disabled");
+    expect(graphRequestSpy).not.toHaveBeenCalled();
+    graphRequestSpy.mockRestore();
+  });
+
+  it("builds a Microsoft Graph sendMail payload with recipients when enabled", async () => {
+    db.prepare(
+      `INSERT INTO channels
+        (id, type, name, enabled, config, security_config, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      "email-channel",
+      "email",
+      "Email",
+      1,
+      JSON.stringify({ authMethod: "oauth", oauthProvider: "microsoft" }),
+      JSON.stringify({}),
+      "active",
+      now,
+      now,
+    );
+    const graphRequestSpy = vi.spyOn(service as Any, "microsoftGraphRequest").mockResolvedValue({} as never);
+
+    await (service as Any).microsoftGraphSendMail({
+      subject: "Launch update",
+      bodyText: "Plain fallback",
+      bodyHtml: "<p>Launch update</p>",
+      to: [{ email: "to@example.com", name: "To User" }],
+      cc: [{ email: "cc@example.com", name: "Cc User" }],
+      bcc: [{ email: "bcc@example.com", name: "Bcc User" }],
+    });
+
+    expect(graphRequestSpy).toHaveBeenCalledWith(
+      "email-channel",
+      expect.objectContaining({
+        method: "POST",
+        path: "/me/sendMail",
+        scopes: MICROSOFT_EMAIL_GRAPH_SEND_SCOPES,
+        body: {
+          message: {
+            subject: "Launch update",
+            body: { contentType: "HTML", content: "<p>Launch update</p>" },
+            toRecipients: [{ emailAddress: { address: "to@example.com", name: "To User" } }],
+            ccRecipients: [{ emailAddress: { address: "cc@example.com", name: "Cc User" } }],
+            bccRecipients: [{ emailAddress: { address: "bcc@example.com", name: "Bcc User" } }],
+            attachments: [],
+          },
+          saveToSentItems: true,
+        },
+      }),
+    );
+    graphRequestSpy.mockRestore();
   });
 
   it("preserves local read state for the same IMAP message on later sync", async () => {

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  MICROSOFT_EMAIL_GRAPH_SEND_SCOPES,
   MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES,
+  getMicrosoftEmailRequestScopes,
+  normalizeMicrosoftEmailRequestScopes,
   normalizeMicrosoftEmailReadScopes,
 } from "../../../shared/microsoft-email";
 import { buildMicrosoftEmailAuthorizeUrl, mapMicrosoftAuthError } from "../microsoft-email-oauth";
@@ -55,6 +58,20 @@ describe("buildMicrosoftEmailAuthorizeUrl", () => {
     });
 
     expect(authUrl.searchParams.get("prompt")).toBe("consent");
+  });
+
+  it("uses the shared selector output for Mail.Send authorization when enabled", () => {
+    const authUrl = buildMicrosoftEmailAuthorizeUrl({
+      tenant: "consumers",
+      clientId: "client-id",
+      redirectUri: "http://localhost:18767",
+      scopes: getMicrosoftEmailRequestScopes(true),
+      state: "state-123",
+      codeChallenge: "challenge-123",
+    });
+
+    expect(authUrl.searchParams.get("scope")).toBe(MICROSOFT_EMAIL_GRAPH_SEND_SCOPES.join(" "));
+    expect(authUrl.searchParams.get("scope")).toContain("https://graph.microsoft.com/Mail.Send");
   });
 });
 
@@ -162,5 +179,23 @@ describe("normalizeMicrosoftEmailReadScopes", () => {
         "offline_access",
       ]),
     ).toEqual(MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES);
+  });
+});
+
+describe("normalizeMicrosoftEmailRequestScopes", () => {
+  it("strips Mail.Send from OAuth requests while the flag is off", () => {
+    expect(
+      normalizeMicrosoftEmailRequestScopes([
+        "https://graph.microsoft.com/Mail.ReadWrite",
+        "https://graph.microsoft.com/Mail.Send",
+        "offline_access",
+      ]),
+    ).toEqual(MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES);
+  });
+
+  it("returns send scopes when the flag is on", () => {
+    expect(normalizeMicrosoftEmailRequestScopes(MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES, true)).toEqual(
+      MICROSOFT_EMAIL_GRAPH_SEND_SCOPES,
+    );
   });
 });

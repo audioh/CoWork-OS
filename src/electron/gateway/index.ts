@@ -73,8 +73,8 @@ import { DEFAULT_QUIRKS, IPC_CHANNELS } from "../../shared/types";
 import { getUnsupportedManualEmailSetupMessage } from "../../shared/email-provider-support";
 import {
   MICROSOFT_EMAIL_DEFAULT_TENANT,
-  MICROSOFT_EMAIL_GRAPH_READWRITE_SCOPES,
-  normalizeMicrosoftEmailReadScopes,
+  getMicrosoftEmailRequestScopes,
+  normalizeMicrosoftEmailRequestScopes,
 } from "../../shared/microsoft-email";
 import { createLogger } from "../utils/logger";
 import {
@@ -2115,12 +2115,15 @@ export class ChannelGateway {
       );
     }
 
+    const requestedScopes = getMicrosoftEmailRequestScopes();
+    const sendingEnabled = requestedScopes.includes("https://graph.microsoft.com/Mail.Send");
     const refreshed = await refreshMicrosoftEmailAccessToken({
       clientId: oauthClientId,
       clientSecret: channel.config.oauthClientSecret as string | undefined,
       refreshToken,
       tenant: (channel.config.oauthTenant as string | undefined) || MICROSOFT_EMAIL_DEFAULT_TENANT,
-      scopes: [...MICROSOFT_EMAIL_GRAPH_READWRITE_SCOPES],
+      scopes: requestedScopes,
+      sendingEnabled,
     });
     await this.probeMicrosoftGraphReadAccess(refreshed.accessToken, options);
 
@@ -2131,12 +2134,11 @@ export class ChannelGateway {
         microsoftGraphTokenExpiresAt: refreshed.expiresIn
           ? Date.now() + refreshed.expiresIn * 1000
           : (channel.config.microsoftGraphTokenExpiresAt as number | undefined),
-        microsoftGraphTokenScopes: normalizeMicrosoftEmailReadScopes(
-          refreshed.scopes || MICROSOFT_EMAIL_GRAPH_READWRITE_SCOPES,
-        ),
+        microsoftGraphTokenScopes: normalizeMicrosoftEmailRequestScopes(refreshed.scopes || requestedScopes, sendingEnabled),
         refreshToken: refreshed.refreshToken || refreshToken,
-        scopes: normalizeMicrosoftEmailReadScopes(
+        scopes: normalizeMicrosoftEmailRequestScopes(
           refreshed.scopes || (channel.config.scopes as string[] | undefined),
+          sendingEnabled,
         ),
       },
     });
@@ -2212,11 +2214,15 @@ export class ChannelGateway {
       throw new Error("Email OAuth refresh token is required");
     }
 
+    const requestedScopes = getMicrosoftEmailRequestScopes();
+    const sendingEnabled = requestedScopes.includes("https://graph.microsoft.com/Mail.Send");
     const refreshed = await refreshMicrosoftEmailAccessToken({
       clientId: oauthClientId,
       clientSecret: channel.config.oauthClientSecret as string | undefined,
       refreshToken,
       tenant: (channel.config.oauthTenant as string | undefined) || MICROSOFT_EMAIL_DEFAULT_TENANT,
+      scopes: requestedScopes,
+      sendingEnabled,
     });
 
     const nextConfig = {
@@ -2224,8 +2230,9 @@ export class ChannelGateway {
       accessToken: refreshed.accessToken,
       refreshToken: refreshed.refreshToken || refreshToken,
       tokenExpiresAt: refreshed.expiresIn ? Date.now() + refreshed.expiresIn * 1000 : tokenExpiresAt,
-      scopes: normalizeMicrosoftEmailReadScopes(
+      scopes: normalizeMicrosoftEmailRequestScopes(
         refreshed.scopes || (channel.config.scopes as string[] | undefined),
+        sendingEnabled,
       ),
     };
 

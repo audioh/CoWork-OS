@@ -133,9 +133,9 @@ import {
 } from "../../shared/mailbox";
 import {
   MICROSOFT_EMAIL_DEFAULT_TENANT,
-  MICROSOFT_EMAIL_GRAPH_READWRITE_SCOPES,
-  MICROSOFT_EMAIL_GRAPH_SEND_SCOPES,
-  normalizeMicrosoftEmailReadScopes,
+  MICROSOFT_EMAIL_SENDING_ENABLED,
+  getMicrosoftEmailRequestScopes,
+  normalizeMicrosoftEmailRequestScopes,
 } from "../../shared/microsoft-email";
 import { isMicrosoftConsumerEmailAddress } from "../../shared/email-provider-support";
 import type { AgentRole, CompanyEvidenceRef, CompanyOutputContract, Issue, Task } from "../../shared/types";
@@ -562,8 +562,8 @@ const MAILBOX_SENT_FOLLOWUP_MAX_LIMIT = 20;
 const MICROSOFT_GRAPH_API_BASE = "https://graph.microsoft.com/v1.0";
 const MICROSOFT_GRAPH_MESSAGE_SELECT =
   "id,conversationId,parentFolderId,subject,bodyPreview,body,from,toRecipients,ccRecipients,bccRecipients,receivedDateTime,isRead,hasAttachments,internetMessageId";
-const MICROSOFT_GRAPH_READWRITE_SCOPES = [...MICROSOFT_EMAIL_GRAPH_READWRITE_SCOPES];
-const MICROSOFT_GRAPH_SEND_SCOPES = [...MICROSOFT_EMAIL_GRAPH_SEND_SCOPES];
+const MICROSOFT_GRAPH_READWRITE_SCOPES = getMicrosoftEmailRequestScopes(false);
+const MICROSOFT_GRAPH_SEND_SCOPES = getMicrosoftEmailRequestScopes(true);
 
 let mailboxCipherState: MailboxCipherState | null = null;
 
@@ -9937,6 +9937,15 @@ export class MailboxService {
         text: body,
         subject,
       });
+    } else if (thread.provider === "outlook_graph") {
+      if (!this.isMicrosoftGraphEmailSendingEnabled()) {
+        throw new Error("Microsoft Graph email sending is disabled for this release.");
+      }
+      await this.microsoftGraphSendMail({
+        subject,
+        bodyText: body,
+        to: [{ email: recipient }],
+      });
     } else {
       const channel = this.channelRepo.findByType("email");
       if (!channel) throw new Error("Email channel is not configured");
@@ -10027,6 +10036,17 @@ export class MailboxService {
       await this.getAgentMailClient().replyAllMessage(account.inboxId, latestInbound.providerMessageId, {
         text: body,
         subject,
+      });
+    } else if (thread.provider === "outlook_graph") {
+      if (!this.isMicrosoftGraphEmailSendingEnabled()) {
+        throw new Error("Microsoft Graph email sending is disabled for this release.");
+      }
+      await this.microsoftGraphSendMail({
+        subject,
+        bodyText: body,
+        to: to.map((email) => ({ email })),
+        cc: cc.map((email) => ({ email })),
+        bcc: bcc.map((email) => ({ email })),
       });
     } else {
       const channel = this.channelRepo.findByType("email");
@@ -10226,6 +10246,10 @@ export class MailboxService {
     return Boolean(asString(config.oauthClientId) && asString(config.refreshToken) && isMicrosoftConsumerEmailAddress(asString(config.email) || undefined));
   }
 
+  private isMicrosoftGraphEmailSendingEnabled(): boolean {
+    return MICROSOFT_EMAIL_SENDING_ENABLED;
+  }
+
   private async microsoftGraphRequest(
     channelId: string,
     options: {
@@ -10315,14 +10339,19 @@ export class MailboxService {
       throw new Error("Reconnect the Outlook email channel so CoWork can sync Outlook read state.");
     }
 
+    const requestIncludesSending = microsoftScopesIncludeAll(requiredScopes, MICROSOFT_GRAPH_SEND_SCOPES);
     const refreshed = await refreshMicrosoftEmailAccessToken({
       clientId: oauthClientId,
       clientSecret: asString(config.oauthClientSecret) || undefined,
       refreshToken,
       tenant: asString(config.oauthTenant) || MICROSOFT_EMAIL_DEFAULT_TENANT,
       scopes: [...requiredScopes],
+      sendingEnabled: requestIncludesSending && this.isMicrosoftGraphEmailSendingEnabled(),
     });
-    const refreshedScopes = normalizeMicrosoftEmailReadScopes(refreshed.scopes || requiredScopes);
+    const refreshedScopes = normalizeMicrosoftEmailRequestScopes(
+      refreshed.scopes || requiredScopes,
+      requestIncludesSending && this.isMicrosoftGraphEmailSendingEnabled(),
+    );
 
     const nextConfig = {
       ...config,
@@ -10330,8 +10359,9 @@ export class MailboxService {
       microsoftGraphTokenExpiresAt: refreshed.expiresIn ? Date.now() + refreshed.expiresIn * 1000 : tokenExpiresAt,
       microsoftGraphTokenScopes: refreshedScopes,
       refreshToken: refreshed.refreshToken || refreshToken,
-      scopes: normalizeMicrosoftEmailReadScopes(
+      scopes: normalizeMicrosoftEmailRequestScopes(
         refreshed.scopes || (config.scopes as string[] | undefined),
+        requestIncludesSending && this.isMicrosoftGraphEmailSendingEnabled(),
       ),
     };
     this.channelRepo.update(channelId, { config: nextConfig });
@@ -10367,11 +10397,15 @@ export class MailboxService {
       throw new Error("Email OAuth refresh token is required");
     }
 
+    const requestedScopes = getMicrosoftEmailRequestScopes();
+    const sendingEnabled = requestedScopes.includes("https://graph.microsoft.com/Mail.Send");
     const refreshed = await refreshMicrosoftEmailAccessToken({
       clientId: oauthClientId,
       clientSecret: asString(config.oauthClientSecret) || undefined,
       refreshToken,
       tenant: asString(config.oauthTenant) || MICROSOFT_EMAIL_DEFAULT_TENANT,
+      scopes: requestedScopes,
+      sendingEnabled,
     });
 
     const nextConfig = {
@@ -10379,8 +10413,9 @@ export class MailboxService {
       accessToken: refreshed.accessToken,
       refreshToken: refreshed.refreshToken || refreshToken,
       tokenExpiresAt: refreshed.expiresIn ? Date.now() + refreshed.expiresIn * 1000 : tokenExpiresAt,
-      scopes: normalizeMicrosoftEmailReadScopes(
+      scopes: normalizeMicrosoftEmailRequestScopes(
         refreshed.scopes || (config.scopes as string[] | undefined),
+        sendingEnabled,
       ),
     };
     this.channelRepo.update(channelId, { config: nextConfig });
@@ -10829,15 +10864,19 @@ export class MailboxService {
       };
     }
     if (account.provider === "outlook_graph" || account.backend === "microsoft_graph") {
-      const graphDraft = await this.microsoftGraphCreateDraft(draft, attachments);
-      const graphDraftId = asString(graphDraft?.id);
-      if (!graphDraftId) throw new Error("Microsoft Graph did not return a draft id.");
-      await this.microsoftGraphRequest(this.resolveMicrosoftGraphChannelId(), {
-        method: "POST",
-        path: `/me/messages/${encodeURIComponent(graphDraftId)}/send`,
-        scopes: MICROSOFT_GRAPH_SEND_SCOPES,
+      if (!this.isMicrosoftGraphEmailSendingEnabled()) {
+        throw new Error("Microsoft Graph email sending is disabled for this release.");
+      }
+      await this.microsoftGraphSendMail({
+        subject: draft.subject,
+        bodyText: draft.bodyText,
+        bodyHtml: draft.bodyHtml,
+        to: draft.to,
+        cc: draft.cc,
+        bcc: draft.bcc,
+        attachments,
       });
-      return { providerDraftId: graphDraftId, providerMessageId: graphDraftId };
+      return {};
     }
     if (account.provider === "agentmail") {
       return this.sendAgentMailDraft(draft);
@@ -10857,32 +10896,37 @@ export class MailboxService {
     return { providerMessageId };
   }
 
-  private async microsoftGraphCreateDraft(
-    draft: MailboxComposeDraft,
-    attachments: EmailAttachment[],
-  ): Promise<Any> {
-    const toRecipients = draft.to.map((recipient) => this.toGraphRecipient(recipient));
-    const ccRecipients = draft.cc.map((recipient) => this.toGraphRecipient(recipient));
-    const bccRecipients = draft.bcc.map((recipient) => this.toGraphRecipient(recipient));
-    return this.microsoftGraphRequest(this.resolveMicrosoftGraphChannelId(), {
+  private async microsoftGraphSendMail(input: {
+    subject: string;
+    bodyText: string;
+    bodyHtml?: string;
+    to: MailboxRecipientInput[];
+    cc?: MailboxRecipientInput[];
+    bcc?: MailboxRecipientInput[];
+    attachments?: EmailAttachment[];
+  }): Promise<void> {
+    await this.microsoftGraphRequest(this.resolveMicrosoftGraphChannelId(), {
       method: "POST",
-      path: "/me/messages",
+      path: "/me/sendMail",
       scopes: MICROSOFT_GRAPH_SEND_SCOPES,
       body: {
-        subject: draft.subject,
-        body: {
-          contentType: draft.bodyHtml ? "HTML" : "Text",
-          content: draft.bodyHtml || draft.bodyText,
+        message: {
+          subject: input.subject,
+          body: {
+            contentType: input.bodyHtml ? "HTML" : "Text",
+            content: input.bodyHtml || input.bodyText,
+          },
+          toRecipients: input.to.map((recipient) => this.toGraphRecipient(recipient)),
+          ccRecipients: (input.cc || []).map((recipient) => this.toGraphRecipient(recipient)),
+          bccRecipients: (input.bcc || []).map((recipient) => this.toGraphRecipient(recipient)),
+          attachments: (input.attachments || []).map((attachment) => ({
+            "@odata.type": "#microsoft.graph.fileAttachment",
+            name: attachment.filename,
+            contentType: attachment.contentType || "application/octet-stream",
+            contentBytes: (attachment.content || Buffer.alloc(0)).toString("base64"),
+          })),
         },
-        toRecipients,
-        ccRecipients,
-        bccRecipients,
-        attachments: attachments.map((attachment) => ({
-          "@odata.type": "#microsoft.graph.fileAttachment",
-          name: attachment.filename,
-          contentType: attachment.contentType || "application/octet-stream",
-          contentBytes: (attachment.content || Buffer.alloc(0)).toString("base64"),
-        })),
+        saveToSentItems: true,
       },
     });
   }

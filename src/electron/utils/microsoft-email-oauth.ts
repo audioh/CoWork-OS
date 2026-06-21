@@ -3,8 +3,8 @@ import { createHash, randomBytes } from "crypto";
 import { URL } from "url";
 import {
   MICROSOFT_EMAIL_DEFAULT_TENANT,
-  MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES,
-  normalizeMicrosoftEmailReadScopes,
+  getMicrosoftEmailRequestScopes,
+  normalizeMicrosoftEmailRequestScopes,
 } from "../../shared/microsoft-email";
 
 export interface MicrosoftEmailOAuthRequest {
@@ -30,6 +30,7 @@ export interface MicrosoftEmailRefreshRequest {
   refreshToken: string;
   tenant?: string;
   scopes?: string[];
+  sendingEnabled?: boolean;
 }
 
 const DEFAULT_TIMEOUT_MS = 2 * 60 * 1000;
@@ -308,8 +309,8 @@ export async function startMicrosoftEmailOAuth(
   const tenant = resolveTenant(request.tenant);
   const scopes =
     request.scopes && request.scopes.length > 0
-      ? normalizeMicrosoftEmailReadScopes(request.scopes)
-      : [...MICROSOFT_EMAIL_OAUTH_DEFAULT_SCOPES];
+      ? normalizeMicrosoftEmailRequestScopes(request.scopes)
+      : getMicrosoftEmailRequestScopes();
 
   const { redirectUri, waitForCode, state } = await startOAuthCallbackServer();
   const codeVerifier = createCodeVerifier();
@@ -360,7 +361,10 @@ export async function refreshMicrosoftEmailAccessToken(
     refresh_token: request.refreshToken,
   });
   if (request.scopes && request.scopes.length > 0) {
-    params.set("scope", request.scopes.join(" "));
+    params.set(
+      "scope",
+      normalizeMicrosoftEmailRequestScopes(request.scopes, Boolean(request.sendingEnabled)).join(" "),
+    );
   }
 
   if (request.clientSecret) {
