@@ -614,7 +614,7 @@ function normalizeMicrosoftScope(scope: string): string {
   return scope.trim().toLowerCase();
 }
 
-function microsoftScopesIncludeAll(granted: string[] | undefined, required: readonly string[]): boolean {
+function microsoftScopesIncludeAll(granted: readonly string[] | undefined, required: readonly string[]): boolean {
   if (!granted || granted.length === 0) return false;
   const grantedSet = new Set(granted.map(normalizeMicrosoftScope).filter(Boolean));
   return required.every((scope) => {
@@ -990,7 +990,8 @@ function stripHtml(html: string): string {
     .replace(/&apos;/gi, "'")
     .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
     .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
-    .replace(/\s+\n/g, "\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
@@ -1646,7 +1647,7 @@ function mailboxClassificationFallback(
         "other",
       ),
       needsReply: false,
-      priorityScore: clampScore(snapshot.unreadCount > 0 ? 25 : 5),
+      priorityScore: clampScore(snapshot.unreadCount > 0 ? 15 : 5),
       urgencyScore: clampScore(snapshot.unreadCount > 0 ? 10 : 0),
       cleanupCandidate: false,
       handled: snapshot.unreadCount === 0,
@@ -1657,7 +1658,7 @@ function mailboxClassificationFallback(
       "other",
     ),
     needsReply: false,
-    priorityScore: clampScore(snapshot.unreadCount > 0 ? 25 : 5),
+    priorityScore: clampScore(snapshot.unreadCount > 0 ? 15 : 5),
     urgencyScore: clampScore(snapshot.unreadCount > 0 ? 10 : 0),
     staleFollowup: false,
     cleanupCandidate: false,
@@ -4078,7 +4079,7 @@ export class MailboxService {
 
   private buildInboxVisibleThreadFilter(
     threadAlias = "mailbox_threads",
-    workspaceId = this.resolveDefaultWorkspaceId(),
+    workspaceId?: string,
   ): { sql: string; params: unknown[] } {
     const threadRef = `${threadAlias}.id`;
     const conditions = [
@@ -4129,6 +4130,25 @@ export class MailboxService {
         )`,
       );
       params.push(workspaceId, workspaceId);
+    } else {
+      conditions.push(
+        `NOT (
+          EXISTS (
+            SELECT 1
+            FROM mailbox_saved_view_threads svt
+            INNER JOIN mailbox_saved_views sv ON sv.id = svt.view_id
+            WHERE svt.thread_id = ${threadRef}
+              AND sv.show_in_inbox = 0
+          )
+          AND NOT EXISTS (
+            SELECT 1
+            FROM mailbox_saved_view_threads svt2
+            INNER JOIN mailbox_saved_views sv2 ON sv2.id = svt2.view_id
+            WHERE svt2.thread_id = ${threadRef}
+              AND sv2.show_in_inbox != 0
+          )
+        )`,
+      );
     }
     const obsoleteAccountIds = this.getObsoleteDuplicateMailboxAccountIds();
     if (obsoleteAccountIds.length > 0) {
@@ -5064,7 +5084,7 @@ export class MailboxService {
         )`,
       );
     }
-    const mailboxView: MailboxThreadMailboxView = input.mailboxView || "inbox";
+    const mailboxView: MailboxThreadMailboxView = input.mailboxView || (input.sortBy ? "all" : "inbox");
     if (mailboxView === "inbox") {
       const inboxVisibleFilter = this.buildInboxVisibleThreadFilter();
       conditions.push(inboxVisibleFilter.sql);

@@ -8,7 +8,11 @@ import {
   mergeGoogleWorkspaceScopes,
 } from "../../../shared/google-workspace";
 import { getMicrosoftEmailRequestScopes } from "../../../shared/microsoft-email";
-import { startMicrosoftEmailOAuth } from "../../utils/microsoft-email-oauth";
+import {
+  startMicrosoftEmailDeviceCodeOAuth,
+  startMicrosoftEmailOAuth,
+  type MicrosoftEmailDeviceCodePrompt,
+} from "../../utils/microsoft-email-oauth";
 
 function sanitizeOAuthError(text: string): string {
   return text
@@ -42,6 +46,8 @@ export interface ConnectorOAuthRequest {
   tenant?: string; // Microsoft email only
   loginHint?: string; // Google / Microsoft email
   prompt?: "select_account" | "consent"; // Microsoft email only
+  authFlow?: "auth-code" | "device-code"; // Microsoft email only
+  onPrompt?: (prompt: MicrosoftEmailDeviceCodePrompt) => void | Promise<void>;
 }
 
 export interface JiraResource {
@@ -123,7 +129,7 @@ async function startMicrosoftEmailConnectorOAuth(
     throw new Error("Microsoft email OAuth requires a client ID");
   }
 
-  const result = await startMicrosoftEmailOAuth({
+  const oauthRequest = {
     clientId: request.clientId,
     clientSecret: request.clientSecret,
     tenant: request.tenant,
@@ -132,7 +138,17 @@ async function startMicrosoftEmailConnectorOAuth(
       : getMicrosoftEmailRequestScopes(),
     loginHint: request.loginHint,
     prompt: request.prompt,
-  });
+  };
+
+  let result;
+  try {
+    result = request.authFlow === "device-code"
+      ? await startMicrosoftEmailDeviceCodeOAuth(oauthRequest, request.onPrompt || (() => {}))
+      : await startMicrosoftEmailOAuth(oauthRequest);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(sanitizeOAuthError(message));
+  }
 
   return {
     provider: "microsoft-email",
