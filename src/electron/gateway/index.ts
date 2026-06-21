@@ -77,7 +77,10 @@ import {
   normalizeMicrosoftEmailReadScopes,
 } from "../../shared/microsoft-email";
 import { createLogger } from "../utils/logger";
-import { refreshMicrosoftEmailAccessToken } from "../utils/microsoft-email-oauth";
+import {
+  refreshMicrosoftEmailAccessToken,
+  mapMicrosoftAuthError,
+} from "../utils/microsoft-email-oauth";
 import {
   registerChannelLiveFetchProvider,
   unregisterChannelLiveFetchProvider,
@@ -2167,14 +2170,15 @@ export class ChannelGateway {
     let graphMessage = response.statusText || "Microsoft Graph request failed";
     if (rawText) {
       try {
-        const data = JSON.parse(rawText) as { error?: { message?: string }; message?: string };
-        graphMessage = data.error?.message || data.message || graphMessage;
+        const data = JSON.parse(rawText) as { error?: { message?: string; code?: string }; message?: string };
+        graphMessage = data.error?.message || data.error?.code || data.message || graphMessage;
       } catch {
         graphMessage = rawText;
       }
     }
+    const friendlyMessage = mapMicrosoftAuthError(graphMessage, response.status);
     throw new Error(
-      `Outlook sync test failed (${response.status}): ${graphMessage}. Reconnect with Microsoft Graph Mail.ReadWrite access.`,
+      `Outlook sync test failed (${response.status}): ${friendlyMessage}`,
     );
   }
 
