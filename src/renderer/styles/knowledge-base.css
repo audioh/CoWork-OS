@@ -348,6 +348,10 @@
   background: var(--color-bg-hover);
 }
 
+.obsidian-tree-row.active {
+  background: var(--color-accent-subtle);
+}
+
 .obsidian-tree-main-button {
   display: flex;
   min-height: 30px;
@@ -390,6 +394,110 @@
 .obsidian-reader {
   max-width: 860px;
   color: var(--color-text);
+}
+
+.obsidian-note-toolbar {
+  display: flex;
+  max-width: 860px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.obsidian-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.obsidian-note-actions button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.obsidian-note-actions button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.obsidian-note-editor {
+  display: block;
+  width: min(860px, 100%);
+  min-height: 220px;
+  margin: 0 0 24px;
+  padding: 12px;
+  resize: vertical;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  outline: none;
+  background: var(--color-bg-secondary);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.obsidian-note-editor:focus {
+  border-color: var(--color-accent);
+}
+
+.obsidian-backlinks-panel {
+  margin-top: 20px;
+}
+
+.obsidian-backlink-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.obsidian-backlink,
+.obsidian-backlink-item {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-primary);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.obsidian-backlink:hover,
+.obsidian-backlink-item:hover {
+  background: var(--color-bg-hover);
+}
+
+.obsidian-backlink-title {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.obsidian-backlink-context {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .obsidian-frontmatter-bar {
@@ -589,4 +697,46 @@
 
 .obsidian-math-error {
   color: var(--color-danger, #dc2626);
+}
+
+.obsidian-backlinks-panel {
+  border-top: 1px solid var(--color-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+}
+
+.obsidian-backlink-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.obsidian-backlink {
+  background: transparent;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 10px;
+  text-align: left;
+}
+
+.obsidian-backlink:hover {
+  background: var(--color-bg-elevated);
+}
+
+.obsidian-backlink-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.obsidian-backlink-context {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
 }

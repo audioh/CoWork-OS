@@ -1,12 +1,14 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { FolderTree } from "lucide-react";
 import type {
+  ObsidianBacklink,
   ObsidianFileTreeNode,
   ObsidianNote,
   ObsidianVaultConfig,
 } from "../../../shared/obsidian-vault-types";
 import { KBBackendSwitcher, KNOWLEDGE_BACKENDS, type KnowledgeBackend } from "./KBBackendSwitcher";
 import { KBEmptyState } from "./KBEmptyState";
+import { BacklinksPanel } from "./obsidian/BacklinksPanel";
 import { ObsidianReader } from "./obsidian/ObsidianReader";
 import { VaultConfigPanel } from "./obsidian/VaultConfigPanel";
 import { VaultFileTree } from "./obsidian/VaultFileTree";
@@ -20,6 +22,9 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel() {
   const [fileTree, setFileTree] = useState<ObsidianFileTreeNode | null>(null);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
   const [selectedNote, setSelectedNote] = useState<ObsidianNote | null>(null);
+  const [backlinks, setBacklinks] = useState<ObsidianBacklink[]>([]);
+  const [draftMarkdown, setDraftMarkdown] = useState("");
+  const [isSavingNote, setIsSavingNote] = useState(false);
   const [isLoadingNote, setIsLoadingNote] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const backend =
@@ -65,8 +70,41 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel() {
   }, [loadFileTree]);
 
   useEffect(() => {
+    if (!selectedVault) return;
+    let disposed = false;
+    const unsubscribe = window.electronAPI.onObsidianVaultEvent((event) => {
+      if (event.vaultId !== selectedVault.id) return;
+      void loadFileTree();
+      if (selectedFilePath && event.path === selectedFilePath) {
+        if (event.event === "unlink") {
+          setSelectedFilePath(null);
+          setSelectedNote(null);
+          setDraftMarkdown("");
+          return;
+        }
+        void window.electronAPI
+          .getObsidianNote({ vaultId: selectedVault.id, path: selectedFilePath })
+          .then((note) => {
+            if (!disposed) {
+              setSelectedNote(note);
+              setDraftMarkdown(note.rawMarkdown);
+            }
+          })
+          .catch((err: unknown) => setError(err instanceof Error ? err.message : "Failed to refresh note"));
+      }
+    });
+    void window.electronAPI.watchObsidianVault(selectedVault.id);
+    return () => {
+      disposed = true;
+      unsubscribe();
+      void window.electronAPI.unwatchObsidianVault(selectedVault.id);
+    };
+  }, [loadFileTree, selectedFilePath, selectedVault]);
+
+  useEffect(() => {
     if (!selectedVault || !selectedFilePath) {
       setSelectedNote(null);
+      setDraftMarkdown("");
       return;
     }
     let cancelled = false;
@@ -75,7 +113,10 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel() {
     window.electronAPI
       .getObsidianNote({ vaultId: selectedVault.id, path: selectedFilePath })
       .then((note) => {
-        if (!cancelled) setSelectedNote(note);
+        if (!cancelled) {
+          setSelectedNote(note);
+          setDraftMarkdown(note.rawMarkdown);
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load note");
@@ -87,6 +128,25 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel() {
       cancelled = true;
     };
   }, [selectedFilePath, selectedVault]);
+
+  useEffect(() => {
+    if (!selectedVault || !selectedFilePath) {
+      setBacklinks([]);
+      return;
+    }
+    let cancelled = false;
+    window.electronAPI
+      .getObsidianBacklinks({ vaultId: selectedVault.id, path: selectedFilePath })
+      .then((nextBacklinks) => {
+        if (!cancelled) setBacklinks(nextBacklinks);
+      })
+      .catch(() => {
+        if (!cancelled) setBacklinks([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedFilePath, selectedVault, selectedNote?.stat.mtimeMs]);
 
   const openObsidianTarget = useCallback(
     (target: string) => {
@@ -101,6 +161,85 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel() {
     [selectedFilePath],
   );
 
+  const createNote = useCallback(async () => {
+    if (!selectedVault) return null;
+    const title = window.prompt("New note title", "Untitled");
+    if (!title?.trim()) return null;
+    const note = await window.electronAPI.createObsidianNote({
+      vaultId: selectedVault.id,
+      title: title.trim(),
+      body: `# ${title.trim()}\n`,
+      directory: "",
+    });
+    await loadFileTree();
+    setSelectedFilePath(note.path);
+    setSelectedNote(note);
+    setDraftMarkdown(note.rawMarkdown);
+    return note;
+  }, [loadFileTree, selectedVault]);
+
+  const saveNote = useCallback(async () => {
+    if (!selectedVault || !selectedNote) return;
+    setIsSavingNote(true);
+    setError(null);
+    try {
+      const note = await window.electronAPI.updateObsidianNote({
+        vaultId: selectedVault.id,
+        path: selectedNote.path,
+        body: draftMarkdown,
+        expectedMtimeMs: selectedNote.stat.mtimeMs,
+      });
+      setSelectedNote(note);
+      setDraftMarkdown(note.rawMarkdown);
+      await loadFileTree();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save note");
+    } finally {
+      setIsSavingNote(false);
+    }
+  }, [draftMarkdown, loadFileTree, selectedNote, selectedVault]);
+
+  const renameNote = useCallback(
+    async (path: string) => {
+      if (!selectedVault) return null;
+      const nextPath = window.prompt("Move or rename note", path);
+      if (!nextPath?.trim() || nextPath === path) return null;
+      const note = await window.electronAPI.moveObsidianNote({
+        vaultId: selectedVault.id,
+        fromPath: path,
+        toPath: nextPath.trim().endsWith(".md") ? nextPath.trim() : `${nextPath.trim()}.md`,
+        updateInboundLinks: true,
+        expectedMtimeMs: selectedNote?.path === path ? selectedNote.stat.mtimeMs : undefined,
+      });
+      await loadFileTree();
+      setSelectedFilePath(note.path);
+      setSelectedNote(note);
+      setDraftMarkdown(note.rawMarkdown);
+      return note;
+    },
+    [loadFileTree, selectedNote, selectedVault],
+  );
+
+  const deleteNote = useCallback(
+    async (path: string) => {
+      if (!selectedVault) return;
+      if (!window.confirm(`Archive ${path}?`)) return;
+      await window.electronAPI.deleteObsidianNote({
+        vaultId: selectedVault.id,
+        path,
+        mode: "archive",
+        updateInboundLinks: true,
+      });
+      if (selectedFilePath === path) {
+        setSelectedFilePath(null);
+        setSelectedNote(null);
+        setDraftMarkdown("");
+      }
+      await loadFileTree();
+    },
+    [loadFileTree, selectedFilePath, selectedVault],
+  );
+
   return (
     <section className="knowledge-base-panel" aria-label="Knowledge Base">
       <aside className="knowledge-base-tree-panel" aria-label="Knowledge tree">
@@ -109,7 +248,15 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel() {
           <span>Knowledge</span>
         </div>
         {activeBackend === "obsidian" ? (
-          <VaultFileTree tree={fileTree} onOpenFile={setSelectedFilePath} onRefresh={loadFileTree} />
+          <VaultFileTree
+            tree={fileTree}
+            selectedPath={selectedFilePath}
+            onOpenFile={setSelectedFilePath}
+            onRefresh={loadFileTree}
+            onCreateNote={createNote}
+            onRenameNote={renameNote}
+            onDeleteNote={deleteNote}
+          />
         ) : (
           <div className="knowledge-base-tree-empty">No source connected</div>
         )}
@@ -128,14 +275,39 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel() {
         {activeBackend === "obsidian" && selectedVault ? (
           <div className="knowledge-base-document-preview">
             {selectedNote ? (
-              <ObsidianReader
-                markdown={selectedNote.rawMarkdown}
-                frontmatter={selectedNote.frontmatter}
-                vaultId={selectedVault.id}
-                vaultRootPath={selectedVault.rootPath}
-                currentPath={selectedNote.path}
-                onOpenNote={openObsidianTarget}
-              />
+              <>
+                <div className="obsidian-note-toolbar">
+                  <div>
+                    <p className="knowledge-base-eyebrow">Obsidian</p>
+                    <h2>{selectedNote.title}</h2>
+                  </div>
+                  <div className="obsidian-note-actions">
+                    <button type="button" onClick={() => void renameNote(selectedNote.path)}>
+                      Rename
+                    </button>
+                    <button type="button" onClick={() => void deleteNote(selectedNote.path)}>
+                      Archive
+                    </button>
+                    <button type="button" onClick={() => void saveNote()} disabled={isSavingNote || draftMarkdown === selectedNote.rawMarkdown}>
+                      {isSavingNote ? "Saving..." : "Save"}
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  className="obsidian-note-editor"
+                  value={draftMarkdown}
+                  onChange={(event) => setDraftMarkdown(event.target.value)}
+                  spellCheck={false}
+                />
+                <ObsidianReader
+                  markdown={draftMarkdown}
+                  frontmatter={selectedNote.frontmatter}
+                  vaultId={selectedVault.id}
+                  vaultRootPath={selectedVault.rootPath}
+                  currentPath={selectedNote.path}
+                  onOpenNote={openObsidianTarget}
+                />
+              </>
             ) : (
               <>
                 <p className="knowledge-base-eyebrow">Obsidian</p>
@@ -177,6 +349,7 @@ export const KnowledgeBasePanel = memo(function KnowledgeBasePanel() {
             </div>
           ) : null}
         </dl>
+        <BacklinksPanel backlinks={backlinks} selectedPath={selectedFilePath} onOpenNote={setSelectedFilePath} />
       </aside>
     </section>
   );
