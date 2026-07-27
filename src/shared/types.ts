@@ -7792,6 +7792,7 @@ export const IPC_CHANNELS = {
   TASK_CONTINUE: "task:continue",
   TASK_FORK_SESSION: "task:forkSession",
   TASK_RENAME: "task:rename",
+  TASK_ARCHIVE: "task:archive",
   TASK_DELETE: "task:delete",
   DIALOG_SELECT_FOLDER: "dialog:selectFolder",
   DIALOG_SELECT_FILES: "dialog:selectFiles",
@@ -8900,6 +8901,24 @@ export const IPC_CHANNELS = {
   ROUTINE_REMOVE: "routine:remove",
   ROUTINE_RUN_NOW: "routine:runNow",
   ROUTINE_REGENERATE_API_TOKEN: "routine:regenerateApiToken",
+  ROUTINE_WORKFLOW_CAPABILITIES: "routine:workflowCapabilities",
+  ROUTINE_WORKFLOW_VALIDATE: "routine:workflowValidate",
+  ROUTINE_WORKFLOW_GENERATE: "routine:workflowGenerate",
+  ROUTINE_WORKFLOW_SAVE_DRAFT: "routine:workflowSaveDraft",
+  ROUTINE_WORKFLOW_LIST_VERSIONS: "routine:workflowListVersions",
+  ROUTINE_WORKFLOW_ACTIVATE: "routine:workflowActivate",
+  ROUTINE_WORKFLOW_TEST: "routine:workflowTest",
+  ROUTINE_WORKFLOW_LIST_RUNS: "routine:workflowListRuns",
+  ROUTINE_WORKFLOW_LIST_STEPS: "routine:workflowListSteps",
+  ROUTINE_WORKFLOW_LIST_EVENTS: "routine:workflowListEvents",
+  ROUTINE_WORKFLOW_LIST_EVENT_SAMPLES: "routine:workflowListEventSamples",
+  ROUTINE_WORKFLOW_RESPOND_APPROVAL: "routine:workflowRespondApproval",
+  ROUTINE_WORKFLOW_RETRY: "routine:workflowRetry",
+  ROUTINE_WORKFLOW_CANCEL: "routine:workflowCancel",
+  ROUTINE_WORKFLOW_ENQUEUE_EVENT: "routine:workflowEnqueueEvent",
+  ROUTINE_WORKFLOW_LIST_SECRETS: "routine:workflowListSecrets",
+  ROUTINE_WORKFLOW_UPSERT_SECRET: "routine:workflowUpsertSecret",
+  ROUTINE_WORKFLOW_REMOVE_SECRET: "routine:workflowRemoveSecret",
 
   // Mailbox Automations
   MAILBOX_AUTOMATION_LIST: "mailboxAutomation:list",
@@ -8956,6 +8975,7 @@ export const BUILTIN_LLM_PROVIDER_TYPES = [
   "kimi",
   "pi",
   "openai-compatible",
+  "moa",
 ] as const;
 
 export const CUSTOM_LLM_PROVIDER_TYPES = [
@@ -9018,6 +9038,7 @@ export const MULTI_LLM_PROVIDER_DISPLAY: Record<
     icon: "\u{1F517}",
     color: "#64748b",
   },
+  moa: { name: "Mixture of Agents", icon: "\u{2699}\uFE0F", color: "#0f766e" },
   "nano-gpt": { name: "NanoGPT", icon: "\u{2728}", color: "#22c55e" },
 };
 
@@ -9068,7 +9089,33 @@ export interface LLMProviderFallbackConfig {
   modelKey?: string;
 }
 
-export type OpenAIReasoningEffort = "low" | "medium" | "high" | "xhigh";
+export interface MoaModelSlot {
+  providerType: LLMProviderType;
+  modelKey: string;
+  maxTokens?: number;
+  temperature?: number;
+  roleInstruction?: string;
+}
+
+export interface MoaPreset {
+  id: string;
+  name: string;
+  description?: string;
+  enabled?: boolean;
+  referenceModels: MoaModelSlot[];
+  aggregator: MoaModelSlot;
+  maxReferenceTokens?: number;
+  maxReferenceCharsPerModel?: number;
+  concurrency?: number;
+}
+
+export type OpenAIReasoningEffort =
+  | "low"
+  | "medium"
+  | "high"
+  | "xhigh"
+  | "max"
+  | "ultra";
 export type AzureReasoningEffort = "low" | "medium" | "high" | "extra_high";
 export type LLMReasoningEffort = OpenAIReasoningEffort | AzureReasoningEffort;
 export type LLMTextVerbosity = "low" | "medium" | "high";
@@ -9190,6 +9237,10 @@ export interface LLMSettingsData {
     apiKey?: string;
     baseUrl?: string;
     model?: string;
+  } & ProviderRoutingSettings;
+  moa?: {
+    defaultPreset?: string;
+    presets?: Record<string, MoaPreset>;
   } & ProviderRoutingSettings;
   hfAgents?: {
     baseUrl?: string;

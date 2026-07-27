@@ -27,6 +27,9 @@ hero:
       text: Core Automation
       link: /core-automation
     - theme: alt
+      text: Automation Studio
+      link: /automation-studio
+    - theme: alt
       text: Task Automations
       link: /task-automations
     - theme: alt
@@ -56,6 +59,9 @@ hero:
     - theme: alt
       text: Side Chat
       link: /side-chat
+    - theme: alt
+      text: Mixture of Agents
+      link: /mixture-of-agents
     - theme: alt
       text: Claude-for-Legal
       link: /claude-for-legal
@@ -158,8 +164,8 @@ features:
     details: Local-first runtime with approvals, guardrails, and governance controls for production agent workflows.
   - title: Linux Server Package
     details: GitHub Releases can ship a Linux x64 server tarball for VPS/systemd installs, with built daemon assets, full resources, connector runtimes, checksum verification, Control Plane smoke tests, and fail-closed managed deployment posture checks. It runs `coworkd-node` without launching the desktop UI.
-  - title: 35 LLM Provider Options
-    details: Connect to Claude, GPT, Gemini, Ollama, OpenRouter, Grok through xAI API keys or SuperGrok OAuth, and more. Bring your own keys, use supported subscription logins, switch models per task or workflow phase, use OpenRouter Pareto Code/Nitro for coding-score-based routing, and get default-on prompt caching on supported routes.
+  - title: 36 LLM Provider Options
+    details: Connect to Claude, GPT, Gemini, Ollama, OpenRouter, Grok through xAI API keys or SuperGrok OAuth, and more. Bring your own keys, use supported subscription logins, switch models per task or workflow phase, combine advisors and aggregators with Mixture of Agents presets, use OpenRouter Pareto Code/Nitro for coding-score-based routing, and get default-on prompt caching on supported routes.
   - title: 17 Messaging Channels
     details: WhatsApp, Telegram, Discord, Slack, iMessage, Teams, Google Chat, Feishu/Lark, WeCom, and more. Chat with your AI from anywhere, with channel/chat/thread specialization for workspace, agent role, prompt guidance, tool policy, and shared-memory opt-in.
   - title: Chat Mode
@@ -202,8 +208,8 @@ features:
     details: Bundled legal practice packs expose upstream-style slash commands through CoWork's plugin-pack system. Legal workflow selections are editable before launch, and matter-heavy tasks can show structured main-view intake cards such as the dedicated demand-letter intake form.
   - title: Multitask Command
     details: `/multitask [N] <task>` starts a fresh collaborative run, splits the prompt into 2-8 lane-specific child tasks, respects the global task queue, and synthesizes the lane outputs through the existing team orchestration flow.
-  - title: Latest Release 0.5.49
-    details: CoWork CLI, Browser Use Cloud routing, bundled Codex Security workflows, automation outcome reporting, Mission Control automation visibility, Usage Insights token heatmaps, prompt composer link chips, public adoption stats, and security/reliability hardening.
+  - title: Next Release 0.5.50
+    details: Automation Studio, GPT-5.6 subscription controls, Mixture of Agents, Browser Workbench annotations, inline email review, video analysis, governed memory writes, safer visible automation, session retention, and new Calendar, architecture, and privacy workflows.
   - title: Inbox Agent
     details: Local-first email workspace with Classic and Today modes, AI triage, Ask Inbox sidebar chat with live agentic steps and hybrid evidence retrieval, `@Inbox` main-composer routing, manual reply/reply-all/forward, editable AI drafts, commitment queues, sender cleanup, attachment indexing, and resync-safe background sync.
   - title: Managed Devices
@@ -211,11 +217,11 @@ features:
   - title: Core Automation
     details: Workflow Intelligence now forms the strict always-on core: Memory is the source of truth, Heartbeat schedules reflection, Dreaming curates reviewable memory candidates, Suggestions are reviewable outputs, and Mission Control remains the cockpit.
   - title: Automations
-    details: The automations surface now separates core automation from trigger ingress, device routing, schedules, webhooks, and optional twin features. Existing tasks can become task-sourced routines from the task overflow menu, continue the same thread by default, and compile schedule/API/event triggers to lower-level engines.
+    details: Main-sidebar Automation Studio provides Discover, Library, Builder, and Activity for versioned structured flows with dry runs, variables, Yes/No branches, approvals, cancellation, recovery, and retained evidence. Advanced Settings keeps prompt-based routines, queueing, schedules, webhooks, triggers, briefing, and Workflow Intelligence policy; tasks can still become same-thread or new-task automations from the task menu.
   - title: Heartbeat V3
     details: Default two-lane background automation with cheap Pulse checks, selective Dispatch escalation, signal compression, automation-profile ownership, and truthful Mission Control state that separates Heartbeat agents, global runtime queue pressure, and workspace board work.
-  - title: 150 Built-in Skills
-    details: Document creation, web research, code generation, image analysis, React/Next.js implementation guidance, and specialized bundled workflows such as `llm-wiki` for persistent research vaults, `manim-video` for technical animation, `architecture-design` for Rhino/Blender/ComfyUI concept architecture workflows, `kami` for editorial PDFs and slide decks, `react-best-practices` for React workspace changes, and `taste-skill` for high-agency frontend design. The bundled CoWork Shortcuts pack adds slash-searchable workflow aliases on top of the same skills runtime. Extensible via custom skills, ClawHub installs, external skill imports, and optional read-only external skill directories, with staged scanning and warning/quarantine handling for managed imports.
+  - title: 151 Built-in Skills
+    details: Document creation, web research, code generation, image analysis, React/Next.js implementation guidance, and specialized bundled workflows such as `llm-wiki` for persistent research vaults, `manim-video` for technical animation, `architecture-design` for Rhino/Blender/ComfyUI concept architecture workflows, `kami` for editorial PDFs and slide decks, `react-best-practices` for React workspace changes, `unbroker` for consent-gated data-broker cleanup, and `taste-skill` for high-agency frontend design. The bundled CoWork Shortcuts pack adds slash-searchable workflow aliases on top of the same skills runtime. Extensible via custom skills, ClawHub installs, external skill imports, and optional read-only external skill directories, with staged scanning and warning/quarantine handling for managed imports.
   - title: LaTeX PDF Artifacts
     details: Source-first `.tex` workflows compile with installed system TeX engines and render paired source/PDF artifact workbenches in task output surfaces.
   - title: Additive Skill Routing

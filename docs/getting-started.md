@@ -62,7 +62,7 @@ On first launch, choose the easiest working model route for your machine:
 
 The onboarding flow keeps your answers in the renderer while you are moving through setup. CoWork writes the profile, provider choice, memory preference, and related settings only when you confirm the final recap. The recap is a fixed review frame with a scrollable body, so long work-context notes do not push the final action off screen.
 
-If you use the API-key path, open **Settings > LLM** and choose a provider:
+If you use the API-key path, open **Settings > AI & Models** and choose a provider:
 
    - **Claude** - Claude API key or Claude subscription token
    - **Google Gemini** - Gemini models through Google AI Studio; free usage is available subject to Google's current limits (API key from [aistudio.google.com](https://aistudio.google.com/apikey))
@@ -84,6 +84,8 @@ If you use the API-key path, open **Settings > LLM** and choose a provider:
 6. Click **Test Connection** to verify
 7. Save settings
 
+After you have at least two working model routes, you can optionally create a [Mixture of Agents](mixture-of-agents.md) preset in **Settings > AI & Models > AI Model > Mixture of Agents**. Choose one aggregator model and one or more advisor models, save the preset, then select **Mixture of Agents** as the active provider and the preset as the model for tasks that benefit from model diversity.
+
 <p align="center">
   <img src="../resources/branding/images/cowork-os-10.webp" alt="AI model provider settings" width="700">
   <br><em>Settings centralizes provider credentials, fallback routing, and model selection.</em>
@@ -93,12 +95,14 @@ If you use the API-key path, open **Settings > LLM** and choose a provider:
 
 After your primary provider works, open:
 
-- **Settings > LLM** to set ordered fallback providers/models
+- **Settings > AI & Models** to set ordered fallback providers/models
 - **Settings > Web Search** to set primary and fallback search providers such as Tavily, Exa, Brave, SerpAPI, or Google
 
 CoWork OS uses those ordered chains when a provider is unavailable, rate-limited, or lacks the needed capability for a task.
 
-For LLM providers, retryable failures such as `429` rate limits immediately advance to the next configured fallback provider/model. In **Settings > LLM > Provider Failover**, `Retry primary after (seconds)` controls when CoWork OS should probe the primary route again after failover:
+Mixture of Agents uses the same underlying provider routes for its slots. Slot providers keep their own fallback chains, while MoA provider failover is configured separately when you want the whole preset to fall back after MoA fails.
+
+For LLM providers, retryable failures such as `429` rate limits immediately advance to the next configured fallback provider/model. In **Settings > AI & Models > Provider Failover**, `Retry primary after (seconds)` controls when CoWork OS should probe the primary route again after failover:
 
 - blank uses the default 60-second cooldown
 - `0` retries the primary on the next route refresh
@@ -191,9 +195,10 @@ Once the app opens, the most important places to know are:
 - **Uploaded PDFs**: attach a PDF to a task or chat turn when you want CoWork to summarize it, answer questions from it, extract clauses, or transform it. The first prompt includes only a compact PDF excerpt plus page/extraction metadata and the workspace-relative path; CoWork reads the full PDF on demand with the document parser. PDF excerpts are treated as untrusted document data, and visual layout questions use the visual PDF reader instead.
 - **Message box shortcuts**: type `/` in the main message box to search app commands and skill-backed workflow shortcuts in one menu. Use `/side` to ask read-only questions about the selected running session from the right panel, `/schedule` for standalone scheduled tasks, `/schedule here` for scheduled follow-ups in the selected thread, `/clear` to clear the current task view without deleting history, `/plan <task>` for Plan mode, `/cost <task>` for estimates, `/multitask [N] <task>` for bounded parallel lane work, or shortcuts such as `/strategy`, `/batch-rename`, and `/gmail-summary-drive` from the bundled CoWork Shortcuts pack. Skill-backed selections insert the slash token first so you can add context before sending; Claude-for-Legal workflows can then show structured matter-context cards in the task view. See [Message Box Shortcuts](message-box-shortcuts.md), [Side Chat](side-chat.md), [Multitask Command](multitask.md), and [Claude-for-Legal Workflows](claude-for-legal.md).
 - **Task menu**: open a task and use the three-dot menu beside the title for pin/rename/archive, copy working directory/task ID/deeplink/Markdown, fork session, view outputs, or turn the current task into a same-thread or new-task automation. See [Task Automations](task-automations.md).
+- **Automations**: open the main-sidebar Automation Studio to discover templates, build a versioned structured flow, test it without external writes, turn it on, and inspect step-level activity. See [Automation Studio](automation-studio.md).
 - **Agents Hub**: create and inspect reusable managed agents from **Agents**. The clicked-agent detail page is for configuration and actions, not a separate chat. **Test this agent**, **Preview**, and starter prompts start a normal managed-session task and open it in the main task window, where follow-ups, approvals, responses, and outputs work like any other task. See [Managed Agents](managed-agents.md).
 - **Devices**: manage the local machine and saved remote CoWork nodes, run remote tasks, and inspect remote task history
-- **Settings > Automations**: Routines, Task Queue, Workflow Intelligence, Scheduled Tasks, Webhooks, Event Triggers, and Daily Briefing
+- **Settings > Automations**: advanced prompt-based Routines, Task Queue, Workflow Intelligence, Scheduled Tasks, Webhooks, Event Triggers, and Daily Briefing controls
 - **Settings > Profiles**: create, switch, export, and import isolated app profiles
 - **Settings > Companies**: company shell setup, goals, projects, issues, planner state, and linked operators
 - **Mission Control**: company and operator monitoring, Heartbeat-agent state, global runtime queue status, workspace Mission Board, feed, and Ops view
@@ -265,19 +270,23 @@ Each profile keeps its own local database, encrypted settings, managed skills, c
 
 ## Optional: Turn On Automations
 
-Open **Settings > Automations** when you want CoWork OS to do background work without manually starting every task.
+Open **Automations** in the main sidebar when you want to build a structured flow. Start from a template, a conservative prompt-generated draft, or a blank flow; test it with sample JSON; review its scopes and approvals; save the draft; and select **Turn on** only after validation passes. See [Automation Studio](automation-studio.md).
+
+Open **Settings > Automations** for advanced queue policy, prompt-based Routines, lower-level schedules/hooks/triggers, Daily Briefing, and Workflow Intelligence.
 
 Recommended order:
 
-1. **Task Queue**: confirm concurrency and timeout defaults.
-2. **Routines**: create one safe routine with a manual or schedule trigger.
-3. **Daily Briefing**: enable a daily summary if you want background context generation.
-4. **Webhooks / Event Triggers**: connect inbound automation only after you have a stable workspace and provider setup, and only when you need the lower-level surfaces directly.
-5. **Workflow Intelligence**: enable reviewable Next actions once you have at least one stable workflow target. Dreaming can then curate memory candidates from completed work and memory-specific Heartbeat signals. Code-change auto-create works best on trusted git-backed workspaces where worktrees are available.
+1. **Automation Studio**: create one safe flow, keep it manual at first, run a dry test, then turn it on and inspect Activity.
+2. **Task Queue**: confirm concurrency and timeout defaults for wider background execution.
+3. **Routines**: use a prompt-based routine only when a deterministic multi-step graph is unnecessary.
+4. **Daily Briefing**: enable a daily summary if you want background context generation.
+5. **Webhooks / Event Triggers**: connect inbound automation only after you have a stable workspace and provider setup, and only when you need the lower-level surfaces directly.
+6. **Workflow Intelligence**: enable reviewable Next actions once you have at least one stable workflow target. Dreaming can then curate memory candidates from completed work and memory-specific Heartbeat signals. Code-change auto-create works best on trusted git-backed workspaces where worktrees are available.
 
 Rule of thumb:
 
-- use `Routines` for saved automation with policy, outputs, and run history
+- use Automation Studio for a structured multi-step flow with variables, branches, testing, approvals, and step-level activity
+- use prompt-based `Routines` for one saved instruction block with target, policy, outputs, and run history
 - use `Scheduled Tasks`, `Webhooks`, or `Event Triggers` directly only when you specifically need the advanced underlying engine
 - use a task's three-dot menu and `Add automation...` when a task you just ran should become a recurring automation; this creates a task-sourced routine, continues the same thread by default, and preserves a source task/deeplink reference
 

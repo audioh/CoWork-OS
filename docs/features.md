@@ -51,6 +51,7 @@
 - **Message Box Shortcuts**: type `/` in the main composer to search deterministic app commands and skill-backed workflow shortcuts in one picker. App commands include `/side`, `/schedule`, `/clear`, `/plan`, `/cost`, `/multitask`, `/compact`, `/doctor`, and `/undo`; `/side ...` opens a read-only side conversation about the selected running session, and `/schedule here ...` targets the selected thread for a scheduled follow-up. Plugin-pack aliases resolve to their target skills through the existing skills runtime. Skill-backed selections insert the command token so users can add context before sending. See [Message Box Shortcuts](message-box-shortcuts.md), [Side Chat](side-chat.md), and [Multitask Command](multitask.md).
 - **Sectioned Prompt Stack**: execution and follow-up prompts are built from named session- and turn-scoped sections with explicit budgets, memoization of stable sections, provider-aware prompt caching, and truncation/drop reporting when token pressure rises.
 - **Provider-Aware Prompt Caching**: CoWork keeps stable system blocks cacheable and dynamic turn context uncached, prefers Anthropic automatic caching where supported, uses explicit Claude breakpoints on OpenRouter, and derives stable OpenAI-family cache keys for GPT routes.
+- **Mixture of Agents**: Settings can expose a virtual LLM provider where enabled presets run tool-free advisor models first and then hand bounded advisory context to a final aggregator model with the original tools. Presets support named advisor/aggregator slots, advisor output limits, concurrency, slot-level provider failover, and whole-preset failover when explicitly configured. See [Mixture of Agents](mixture-of-agents.md).
 - **OpenRouter Pareto Code Routing**: OpenRouter model selection includes `openrouter/pareto-code` and `openrouter/pareto-code:nitro`. When selected, Settings exposes OpenRouter's optional Pareto minimum coding score as a decimal from `0` to `1` so coding tasks can route by capability tier without pinning one concrete model.
 - **Grok Subscription Routing**: xAI/Grok can run with either a direct xAI API key or browser OAuth against an active SuperGrok subscription. The OAuth path uses `grok-4.3` by default and keeps token refresh inside encrypted profile settings.
 - **Session Checklist Primitive**: execution-style tasks can create a session-local ordered checklist with `task_list_create`, maintain it with `task_list_update`, inspect it with `task_list_list`, and surface it read-only in the task UI. The runtime can issue a non-blocking verification nudge when implementation items are done but no verification item exists yet.
@@ -58,7 +59,7 @@
 - **Permission Engine**: layered tool approvals combine explicit modes, per-tool/path/command-prefix/MCP-server rules, session grants, workspace-local rules, profile rules, and hard guardrails; `dangerous_only` adds a lower-friction mode that still prompts on destructive, privacy-sensitive, side-effecting, or ambiguous actions.
 - **Live Terminal Tabs**: Shell work can happen in real PTY-backed terminal tabs. xterm.js handles rendering and keyboard input, node-pty handles OS pseudoterminals, users can create/close tabs, resize the dock, use arrows/Tab/Ctrl+C, and interact with native CLI flows such as `npm login`. See [Terminal Tabs](terminal-tabs.md).
 - **Dynamic Re-Planning**: Agent can revise its plan mid-execution
-- **150 Built-in Skills**: GitHub, Slack, Notion, Spotify, Apple Notes, Unity, Unreal, Terraform, Kubernetes, financial analysis, and more. Bundled workflows now include [LLM Wiki](llm-wiki.md) for persistent research vaults, [manim-video](skills/manim-video.md) for deterministic technical animation, [architecture-design](skills/architecture-design.md) for Rhino/Blender/ComfyUI concept architecture workflows, [kami](skills/kami.md) for editorial PDFs and slide decks, [react-best-practices](skills/react-best-practices.md) for React and Next.js implementation work, and `taste-skill` for high-agency frontend design. Optional CLI-based skills (e.g. [aurl](skills/aurl.md) for OpenAPI/GraphQL APIs) appear when the binary is installed.
+- **151 Built-in Skills**: GitHub, Slack, Notion, Spotify, Apple Notes, Unity, Unreal, Terraform, Kubernetes, financial analysis, and more. Bundled workflows now include [LLM Wiki](llm-wiki.md) for persistent research vaults, [manim-video](skills/manim-video.md) for deterministic technical animation, [architecture-design](skills/architecture-design.md) for Rhino/Blender/ComfyUI concept architecture workflows, [kami](skills/kami.md) for editorial PDFs and slide decks, [react-best-practices](skills/react-best-practices.md) for React and Next.js implementation work, [unbroker](skills/unbroker.md) for consent-gated data-broker cleanup, and `taste-skill` for high-agency frontend design. Optional CLI-based skills (e.g. [aurl](skills/aurl.md) for OpenAPI/GraphQL APIs) appear when the binary is installed.
 - **Additive Skill Runtime**: Skills can still be proactively shortlisted from task semantics, but they now apply as additive context and scoped runtime directives. They never replace the original task prompt. See [Skills Runtime Model](skills-runtime-model.md).
 
 <p align="center">
@@ -103,11 +104,12 @@
 - **Image Attachments**: Attach images to tasks and follow-ups for multimodal analysis
 - **Video Attachment Analysis**: Attach local MP4, MOV, or WebM videos to tasks and follow-ups. CoWork extracts visual evidence as still frames, shows those frames in the agentic timeline, and avoids unnecessary shell/glob probing for normal inspection requests.
 - **Image Generation**: Multi-provider support (Gemini, OpenAI gpt-image-1/1.5/DALL-E, Azure OpenAI, OpenRouter) with configurable provider ordering
-- **Video Generation**: Text-to-video and image-to-video via new video generation providers. Configure preferred video model in Settings > LLM. Generated videos render inline in the task feed.
+- **Video Generation**: Text-to-video and image-to-video via new video generation providers. Configure preferred video model in Settings > AI & Models. Generated videos render inline in the task feed.
 - **Programmatic Technical Animation**: The bundled [manim-video](skills/manim-video.md) skill scaffolds Manim CE projects for math explainers, algorithm walkthroughs, architecture animations, and data stories with local project files, dependency preflight, and draft-first render helpers.
 - **Architecture Design Orchestration**: The bundled [architecture-design](skills/architecture-design.md) skill coordinates local Rhino, Blender, and ComfyUI MCP connectors for concept architecture workflows, keeping briefs, manifests, model exports, renders, and photoreal passes inside a project root with connector evidence for each completed stage.
 - **Editorial Document Design**: The bundled [kami](skills/kami.md) skill scaffolds workspace-local source projects for resumes, one-pagers, white papers, letters, portfolios, diagrams, and slide decks, with PDF/PPTX render helpers and a preserved editorial design system.
 - **React/Next.js Implementation Guidance**: The bundled [react-best-practices](skills/react-best-practices.md) skill applies React and Next.js performance guidance during feature work, enhancements, refactors, reviews, data-fetching changes, bundle-size checks, and rendering-performance fixes.
+- **Personal Data Broker Cleanup**: The bundled [unbroker](skills/unbroker.md) skill handles authorized data-broker and people-search exposure cleanup with recorded consent, a local PII ledger, opt-out/deletion queues, consolidated human-task digests, and recurring rechecks. It is not used for unauthorized OSINT, stalking, skip tracing, public-record deletion, or legal advice.
 - **High-Agency Frontend Design**: The bundled `taste-skill` workflow adds a stricter anti-slop frontend option for React/Next.js-style UI work, with stronger layout variance, typography, motion, dependency-check, and responsive-quality rules than the default frontend guidance.
 - **Visual Annotation**: Iterative image refinement with the Visual Annotator
 - **Context Summarization**: Automatic context compression surfaced in the task timeline
@@ -220,16 +222,25 @@ CoWork OS now includes a dedicated Devices tab for running and observing work ac
 
 See [Remote Access](remote-access.md) for connection patterns and [Mission Control](mission-control.md) for the company-level control surface.
 
-### Automations Control Center
+### Automation Studio and Advanced Controls
 
-Automation features are now grouped together in `Settings > Automations`:
+Select **Automations** in the main sidebar to open Automation Studio. The main-screen Studio is the structured flow authoring and operations surface:
+
+- **Discover**: describe an outcome, choose a proven template, or begin with a blank flow
+- **Library**: inspect structured flows, enabled state, recent run state, step count, and update time
+- **Builder**: configure one starter, ordered actions, typed variables, explicit Yes/No branches, workspace/account bindings, required Google scopes, reliability settings, dry runs, drafts, activation, manual runs, and turn-off controls
+- **Activity**: inspect version-pinned runs and steps, attempts, redacted output, approvals, errors, cancellation, and backing tasks
+
+Every activation is immutable. Saving a later draft cannot change the starter, account binding, secret references, actions, or limits used by the active version. The runtime adds a durable deduplicated event inbox, bounded execution, approval gates, cancellation propagation, restart recovery, sensitive-key redaction, and retention cleanup. See [Automation Studio](automation-studio.md).
+
+Advanced and compatibility features remain grouped under `Settings > Automations`:
 
 <p align="center">
   <img src="../resources/branding/images/cowork-os-6.webp" alt="Automations control center" width="700">
   <br><em>Automations separate core runtime settings, scheduled tasks, webhooks, triggers, and briefing workflows.</em>
 </p>
 
-- **Routines**: the primary automation abstraction for saved instructions, execution target, triggers, outputs, approval policy, connector policy, and recent runs
+- **Routines**: prompt-based saved instructions plus execution target, triggers, outputs, approval policy, connector policy, and recent runs; structured Studio flows reuse the Routine shell but add a versioned graph and deterministic runtime
 - **Workflow Intelligence**: Memory, Heartbeat, internal Reflection, Dreaming, and reviewable Suggestions form one always-on runtime owned by automation profiles
 - **Task Queue**: concurrency, queueing, and background execution policy
 - **Workflow Intelligence settings**: target-scoped evidence, hypotheses, critique, winner selection, suggestion dispatch, feedback learning, and guarded auto-create policy
@@ -241,19 +252,20 @@ Automation features are now grouped together in `Settings > Automations`:
 Ownership model:
 
 - `Mission Control` is the cockpit around the core runtime
-- `Routines` are the main user-facing automation object
+- main-sidebar `Automation Studio` is the primary visual multi-step flow surface
+- `Routines` remain the saved automation shell and the prompt-based compatibility surface
 - `Scheduled Tasks`, `Webhooks`, and `Event Triggers` remain low-level or generated infrastructure
 - `Triggers` are ingress and normalized evidence only
 - `Devices` are execution routing only
 - `Digital Twins` are optional persona presets and are not direct cognition owners
 
-The home dashboard also surfaces recent automation runs so background work is visible without opening Settings. See [Core Automation](core-automation.md).
+The home dashboard also surfaces recent automation runs. Use main-sidebar **Automations → Activity** for structured step-level evidence, or the advanced Settings pages for prompt-based routines and compiled backends. See [Core Automation](core-automation.md).
 
 Task view can also create a task-sourced routine from the selected task with `... > Add automation...`. The popup is prefilled from the task title/prompt, keeps the source task reference and `cowork://tasks/<taskId>` deeplink, continues the same thread by default, and compiles schedule/API/event triggers to the lower-level cron, webhook, or event engines as needed. See [Task Automations](task-automations.md).
 
 ### Routines
 
-`Routines` are now the main way to define saved automation in CoWork OS.
+`Routines` are the compatibility shell for saved automation in CoWork OS. Use main-sidebar Automation Studio for a structured multi-step graph; use **Settings → Automations → Routines** for prompt-based instructions and lower-level policy/target configuration.
 
 Each routine can carry:
 
@@ -277,7 +289,8 @@ Supported trigger types include:
 
 Current product stance:
 
-- use `Routines` first when you want one automation object with observability and policy
+- use Automation Studio first when you want a visual, deterministic, multi-step flow with testing, variables, branching, approvals, and versioned activation
+- use prompt-based `Routines` when one saved instruction block and its execution target/policy are the right abstraction
 - use `Scheduled Tasks`, `Webhooks`, or `Event Triggers` directly only when you intentionally want the lower-level surface
 - treat `Workflow Intelligence` as the always-on cognitive runtime, not as a routine trigger
 
@@ -492,7 +505,7 @@ CoWork OS supports external skill installation through the desktop GUI, not just
 - **Cross-ecosystem support**: Other external skill stores are supported when they expose Git repos, raw manifests, or raw `SKILL.md` bundle entry points
 - **Shared runtime contract**: Once loaded, external skills follow the same additive execution model as bundled skills. They can add context and scoped directives, but they cannot replace the canonical task prompt.
 
-Access from **Settings** > **Skills** > **Skill Store**. Users can start with bundled global skills such as `llm-wiki`, `kami`, `react-best-practices`, and `taste-skill`, then add third-party skills through the same runtime model. See [Skill Store & External Skills](skill-store-and-external-skills.md) for install/import behavior and [Skills Runtime Model](skills-runtime-model.md) for execution semantics.
+Access from **Settings** > **Skills** > **Skill Store**. Users can start with bundled global skills such as `llm-wiki`, `kami`, `react-best-practices`, `unbroker`, and `taste-skill`, then add third-party skills through the same runtime model. See [Skill Store & External Skills](skill-store-and-external-skills.md) for install/import behavior and [Skills Runtime Model](skills-runtime-model.md) for execution semantics.
 
 ---
 

@@ -59,6 +59,18 @@ Run the app with hot reload:
 npm run dev
 ```
 
+On macOS, development startup enables Node's system certificate store by default with `NODE_OPTIONS=--use-system-ca`. This helps provider calls work on corporate networks where tools such as Zscaler install a company root certificate into the macOS trust store. To opt out for comparison, run:
+
+```bash
+COWORK_DEV_USE_SYSTEM_CA=0 npm run dev
+```
+
+If a corporate root certificate still is not trusted by Node, export it as PEM and use:
+
+```bash
+NODE_EXTRA_CA_CERTS=/path/to/company-root.pem npm run dev
+```
+
 `npm run dev` checks **Settings → Appearance → Developer logging** (default: off).
 When enabled, each captured run writes a readable text log and a structured JSONL log:
 
@@ -209,6 +221,40 @@ Use `npm run build:react` output as a budget check: the main renderer entry shou
 `900 kB` minified, the Settings initial chunk below `700 kB` minified, and built global CSS below
 `450 kB`. If the entry chunk grows unexpectedly, rebuild with sourcemaps and inspect the generated
 `dist/renderer/assets/index-*.js.map` to identify newly eager modules.
+
+## Automation Studio
+
+Automation Studio is the main-sidebar structured-flow surface. It is separate from the prompt-based Routine editor and advanced automation tabs in Settings, while reusing the Routine shell for workspace, approval policy, connector policy, trigger compilation, and product-level run summaries. See [Automation Studio](automation-studio.md) for the full operator, runtime, security, persistence, troubleshooting, and validation contract.
+
+Implementation rules:
+
+- Route `currentView === "automations"` from `src/renderer/App.tsx` to `AutomationStudioPanel`; keep `src/renderer/components/Settings.tsx` free of that panel.
+- Keep the workflow exchange contract in `src/shared/routine-workflow.ts` serializable and versioned. Do not import Electron-only code into it.
+- Register every `routine:workflow*` channel through `setupRoutineHandlers` before the renderer loads, and expose only the typed preload methods. `npm run dev:react` cannot validate this route because it has no Electron preload or IPC handlers.
+- Run `RoutineService.ensureSchema()` before workflow repository indexes that depend on compatibility columns such as `routine_runs.workflow_run_id`. Database upgrades must remain additive and must not require deleting app data.
+- Save every structured edit as a new draft version. Runtime starter polling, action account resolution, activation validation, and recovery must resolve the immutable active version rather than the mutable compatibility `routine.workflow` draft.
+- Recover queued/running runs before draining new inbox events. Requeue `processing` events at startup and move interrupted running/retrying steps to explicit outcome verification instead of replaying them automatically.
+- Thread one `AbortSignal` through the engine, action adapters, Google requests/uploads, signed webhook transport, and backing agent cancellation. Keep external-write/data-export automatic attempts capped at one.
+- Enforce connector allowlists and validate custom MCP arguments against the live tool schema immediately before invocation.
+- Redact sensitive-key payloads before persistence and keep retention maintenance version-aware.
+- Preserve `.automation-studio-main` as the vertical scroll owner. Catalog and Activity panes may scroll internally; fixed viewport heights must not trap the lower test/scope panel. Keep long card text wrapping and responsive builder collapse covered by layout tests.
+
+Focused validation:
+
+```bash
+npx vitest run \
+  src/electron/routines/workflow/__tests__/validation.test.ts \
+  src/electron/routines/workflow/__tests__/repository.test.ts \
+  src/electron/routines/workflow/__tests__/engine.test.ts \
+  src/electron/routines/workflow/__tests__/action-executor.test.ts \
+  src/electron/routines/workflow/__tests__/google-starter-watcher.test.ts \
+  src/renderer/components/__tests__/automation-studio-placement.test.ts \
+  src/renderer/components/__tests__/automation-studio-layout.test.ts \
+  src/renderer/components/__tests__/automation-studio-branching.test.ts
+npm run type-check
+npm run build:electron
+npm run build:react
+```
 
 ## Task Automation UI
 
@@ -389,6 +435,28 @@ npm run skills:check
 ```
 
 The routing eval includes a React workspace feature prompt so the skill remains discoverable for React/Next.js implementation work without colliding with React Native guidance.
+
+### Testing `unbroker`
+
+The bundled `unbroker` skill has Python helper scripts and a local PII ledger. When editing it, keep test data in a temporary `PDD_DATA_DIR` and validate both the skill contract and the deterministic engine:
+
+```bash
+python3 -m py_compile resources/skills/unbroker/scripts/*.py
+PDD_DATA_DIR=/tmp/cowork-unbroker-qa python3 resources/skills/unbroker/scripts/pdd.py doctor
+PDD_DATA_DIR=/tmp/cowork-unbroker-qa python3 resources/skills/unbroker/scripts/pdd.py setup --auto
+PDD_DATA_DIR=/tmp/cowork-unbroker-qa-smoke python3 resources/skills/unbroker/scripts/pdd.py intake \
+  --full-name "Test Person" \
+  --email test@example.com \
+  --city Oakland \
+  --state CA \
+  --residency US-CA \
+  --consent \
+  --consent-method self
+PDD_DATA_DIR=/tmp/cowork-unbroker-qa-smoke python3 resources/skills/unbroker/scripts/pdd.py next <subject_id>
+npm run skills:check
+```
+
+The smoke subject should be fake test data only. The skill stores sensitive PII under `PDD_DATA_DIR`, `COWORK_HOME/unbroker`, `COWORK_USER_DATA_DIR/unbroker`, or the legacy upstream `HERMES_HOME/unbroker` fallback, so never point validation at a real operator ledger unless the test is explicitly about migration or recovery.
 
 ### Everything Workbench artifact model
 
